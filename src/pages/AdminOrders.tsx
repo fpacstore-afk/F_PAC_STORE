@@ -210,6 +210,9 @@ interface Order {
   origin?: string;
   frete?: number;
   stockControl?: any;
+  stockFulfillment?: string;
+  stockPendingItems?: any[];
+  shippingMethod?: string;
   paymentMethodId?: string;
   shippingServiceId?: any;
   whatsappMessages?: {

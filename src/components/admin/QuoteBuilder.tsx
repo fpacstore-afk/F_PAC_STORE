@@ -18,6 +18,15 @@ type Props = {
   dtfDetails: React.ReactNode;
 };
 
+const PERSONALIZED_PIECES = new Set([
+  'Camiseta 30.1 Tiggas', 'Camiseta Suedine Tiggas', 'Oversized Suedine Tiggas',
+  'Boxy Feminina Tiggas', 'Linho Cargo Tiggas', 'Camiseta 30.1 Zimm',
+  'Camiseta Suedine Zimm', 'Camiseta Oversized 30.1 Zimm',
+  'Oversized Suedine Zimm', 'Linha Regata Zimm',
+].map(value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '')));
+const approvedPiece = (name: string, supplier: string) =>
+  PERSONALIZED_PIECES.has([name, supplier].filter(Boolean).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, ''));
+
 const numeric = (value: string) => value.trim() ? Number(value.replace(',', '.')) : null;
 const amount = (value: number | null | undefined) => value == null ? 'Pendente' : money(value);
 const positions = ['Peito esquerdo', 'Frente', 'Costas', 'Manga'];
@@ -78,7 +87,7 @@ function PieceEditor({ catalog, item, result, onChange }: {
   catalog: Catalog; item: ItemInput; result?: ItemResult; onChange: (item: ItemInput) => void;
 }) {
   const [search, setSearch] = useState('');
-  const products = catalog.entries.filter(entry => entry.active && entry.kind === 'product');
+  const products = catalog.entries.filter(entry => entry.active && entry.kind === 'product' && (entry.id === item.productId || approvedPiece(entry.name, entry.supplier || '')));
   const product = products.find(entry => entry.id === item.productId);
   const matches = products.filter(entry => entry.id === item.productId
     || normalize(`${entry.name} ${entry.supplier || ''} ${entry.code || ''}`).includes(normalize(search)));

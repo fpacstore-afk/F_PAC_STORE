@@ -235,10 +235,11 @@ export function AdminCustomerIdentity() {
   const [sessions, setSessions] = useState<QuizSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [timeRange, setTimeRange] = useState<'7d' | '30d' | 'all'>('7d');
+  const [timeRange, setTimeRange] = useState<'7d' | '30d' | 'all'>('30d');
   const [searchQuery, setSearchQuery] = useState('');
   const [profileFilter, setProfileFilter] = useState<string>('all');
   const [optInFilter, setOptInFilter] = useState<'all' | 'yes' | 'no'>('all');
+  const [validatedOnly, setValidatedOnly] = useState(true);
 
   // Real-time listener for quiz sessions
   useEffect(() => {
@@ -276,6 +277,8 @@ export function AdminCustomerIdentity() {
   const filteredSessions = useMemo(() => {
     return timeScopedSessions.filter(session => {
 
+      if (validatedOnly && session.validationVersion !== 1) return false;
+
       // Search (Name, email, whatsapp)
       if (searchQuery) {
         const queryLower = searchQuery.toLowerCase();
@@ -298,7 +301,7 @@ export function AdminCustomerIdentity() {
 
       return true;
     });
-  }, [timeScopedSessions, searchQuery, profileFilter, optInFilter]);
+  }, [timeScopedSessions, searchQuery, profileFilter, optInFilter, validatedOnly]);
 
   // Statistics Computations
   const stats = useMemo(() => {
@@ -316,6 +319,7 @@ export function AdminCustomerIdentity() {
     // Leads count
     const totalLeads = completed.filter(s => Boolean(s.lead?.name || s.lead?.email || s.lead?.whatsapp)).length;
     const totalOptIns = completed.filter(s => s.validationVersion === 1 && s.lead?.optIn === true).length;
+    const validatedLeads = completed.filter(s => s.validationVersion === 1 && s.lead?.name?.trim() && (s.lead?.email?.trim() || s.lead?.whatsapp?.replace(/\D/g, '').length >= 10)).length;
 
     // Profile distributions
     const profilesCount: Record<string, number> = Object.fromEntries(Object.keys(PROFILE_LABELS).map(profile => [profile, 0]));
@@ -340,6 +344,7 @@ export function AdminCustomerIdentity() {
       avgDuration,
       totalLeads,
       totalOptIns,
+      validatedLeads,
       profilesCount,
       collectionsCount
     };
@@ -424,7 +429,7 @@ export function AdminCustomerIdentity() {
       )}
       
       {/* 1. HERO HEADER - ESTAMPAS STANDARD PATTERN */}
-      <p className="text-xs text-gray-600">O histórico foi preservado. Autorizações antigas, obtidas antes da validação atual, aparecem como não confirmadas e não habilitam contato promocional.</p>
+      <p className="text-xs text-gray-600">Esta área acompanha o teste de identidade e os contatos autorizados. Leads antigos sem validação ficam fora da lista inicial; o histórico permanece disponível para consulta.</p>
       <div className="bg-black text-white px-4 md:px-8 py-4 md:py-6 border-b-2 border-[#eab308] relative overflow-hidden">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
           <div className="space-y-1">
@@ -455,7 +460,7 @@ export function AdminCustomerIdentity() {
 
       {/* 2. INDICATOR CARDS (KPIs) - ESTAMPAS STANDARD PATTERN */}
       <div className="max-w-7xl mx-auto px-4 md:px-8 -translate-y-3 relative z-20">
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
           <div className="bg-white border border-black/10 p-3 shadow-sm hover:shadow transition-shadow flex items-center justify-between">
             <div>
               <span className="text-[8px] font-black uppercase tracking-widest text-gray-400 block font-sans">Sessões Iniciadas</span>
@@ -487,6 +492,8 @@ export function AdminCustomerIdentity() {
             </div>
             <span className="text-[8px] text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded-sm font-black font-sans uppercase">Leads</span>
           </div>
+
+          <div className="bg-white border border-black/10 p-3 shadow-sm flex items-center justify-between"><div><span className="text-[8px] font-black uppercase tracking-widest text-blue-600 block">Leads validados</span><span className="text-xl font-black font-mono block">{stats.validatedLeads}</span></div><span className="text-[8px] bg-blue-50 px-2 py-1 font-black">Confiáveis</span></div>
 
           <div className="bg-white border border-black/10 p-3 shadow-sm hover:shadow transition-shadow flex items-center justify-between">
             <div>
@@ -601,7 +608,7 @@ export function AdminCustomerIdentity() {
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
             <h4 className="text-xs font-black uppercase tracking-widest">Leads Capturados pela Experiência</h4>
-            <p className="text-[10px] text-gray-400 uppercase font-bold mt-0.5">Disparar atendimento, promoções e prospecção ativa de novos perfis</p>
+            <p className="text-[10px] text-gray-400 uppercase font-bold mt-0.5">Consulte perfis concluídos e entre em contato apenas quando houver autorização confirmada</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
@@ -618,6 +625,8 @@ export function AdminCustomerIdentity() {
                 className="w-full pl-9 pr-4 py-2 border border-black/10 text-[10px] focus:outline-none focus:border-[#eab308]"
               />
             </div>
+
+            <label className="flex min-h-11 items-center gap-2 text-xs font-bold"><input type="checkbox" checked={validatedOnly} onChange={event => setValidatedOnly(event.target.checked)} /> Somente leads validados</label>
 
             {/* Profile filter dropdown */}
             <select
