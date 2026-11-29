@@ -1762,7 +1762,7 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
   };
 
   const issueOrderLink = async (orderId: string) => {
-    const response = await authenticatedFetch(`/api/admin/orders/${encodeURIComponent(orderId)}/tracking-link`, { method: 'POST' });
+    const response = await authenticatedFetch(`/api/admin/orders/${encodeURIComponent(orderId)}/payment-link`, { method: 'POST' });
     const result = await parseApiJson<any>(response);
     if (!response.ok || !result.url) throw new Error(result.message || 'Não foi possível gerar o link do pedido.');
     setGeneratedOrderLink({ orderId, url: result.url });
@@ -1890,6 +1890,10 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
         Number(manualOrderPaidAmount)
       );
       const initBalanceDue = Math.max(0, totalSum - initAmountPaid);
+      if (generateLink && (isHistorical || manualOrderKind === 'gift' || totalSum <= 0 || initAmountPaid > 0 || manualOrderStatus === 'cancelled')) {
+        toast.error('O link de Pix exige pedido atual, valor positivo e nenhum pagamento anterior. Salve sem link para registrar outros casos.');
+        return;
+      }
       const canonicalPaymentStatus = manualOrderStatus === 'cancelled'
         ? 'cancelled'
         : (initBalanceDue <= 0 ? 'approved' : (initAmountPaid > 0 ? 'partially_paid' : 'pending'));
@@ -2332,7 +2336,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
           </div>
 
 
-          {generatedOrderLink && <div role="status" className="mb-4 flex flex-wrap items-center gap-3 border border-amber-400 bg-amber-50 p-4 text-sm"><strong>Link do pedido #{generatedOrderLink.orderId}</strong><input readOnly value={generatedOrderLink.url} aria-label="Link do pedido" className="min-w-0 flex-1 border bg-white p-2" /><button type="button" onClick={() => void navigator.clipboard.writeText(generatedOrderLink.url).then(() => toast.success('Link copiado.'))} className="bg-black px-4 py-2 font-bold text-white">Copiar link</button><button type="button" onClick={() => setGeneratedOrderLink(null)} className="border px-3 py-2">Fechar</button></div>}
+          {generatedOrderLink && <div role="status" className="mb-4 flex flex-wrap items-center gap-3 border border-amber-400 bg-amber-50 p-4 text-sm"><strong>Link de pagamento Pix do pedido #{generatedOrderLink.orderId}</strong><input readOnly value={generatedOrderLink.url} aria-label="Link do pedido" className="min-w-0 flex-1 border bg-white p-2" /><button type="button" onClick={() => void navigator.clipboard.writeText(generatedOrderLink.url).then(() => toast.success('Link copiado.'))} className="bg-black px-4 py-2 font-bold text-white">Copiar link</button><button type="button" onClick={() => setGeneratedOrderLink(null)} className="border px-3 py-2">Fechar</button></div>}
           <AnimatePresence>
             {isOrderMaintenanceOpen && (
               <motion.div
@@ -2788,7 +2792,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
                               💰 Financeiro
                             </button>
 
-                            {order.isManual && <button type="button" onClick={event => { event.stopPropagation(); void issueOrderLink(order.id).catch(error => toast.error(error.message)); }} className="border border-black/20 px-2 py-1 text-[9px] font-bold">Gerar link do pedido</button>}
+                            {order.isManual && Number(order.total) > 0 && !isAdminOrderPaid(order) && Number(order.amountPaid || 0) === 0 && !isAdminOrderCancelled(order) && <button type="button" onClick={event => { event.stopPropagation(); void issueOrderLink(order.id).catch(error => toast.error(error.message)); }} className="border border-black/20 px-2 py-1 text-[9px] font-bold">Gerar link de pagamento</button>}
                              {/* Production Status Select */}
                             <select
                               onClick={(e) => e.stopPropagation()}
@@ -4758,7 +4762,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
                   >
                     Cancelar
                   </button>
-                  <button type="button" onClick={event => void handleSaveManualOrder(event, true)} disabled={savingManualOrder || isManualArtworkUploading} className="px-6 py-3 bg-[#eab308] text-black uppercase text-[11px] font-black">Gerar link do pedido</button>
+                  <button type="button" onClick={event => void handleSaveManualOrder(event, true)} disabled={savingManualOrder || isManualArtworkUploading} className="px-6 py-3 bg-[#eab308] text-black uppercase text-[11px] font-black">Gerar link de pagamento</button>
                   <button 
                     type="submit" 
                     disabled={savingManualOrder || isManualArtworkUploading}
