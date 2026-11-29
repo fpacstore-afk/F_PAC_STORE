@@ -2158,7 +2158,9 @@ Total: R$ ${totalSum.toFixed(2)}`;
       String(order.customerName || '').toLowerCase().includes(searchLower) ||
       String(order.customerEmail || '').toLowerCase().includes(searchLower);
     
-    const matchesStatus = matchesAdminStatusFilter(order, statusFilter);
+    const matchesStatus = statusFilter === 'stock_pending'
+      ? order.stockFulfillment === 'pending_replenishment' && !isAdminOrderCancelled(order)
+      : matchesAdminStatusFilter(order, statusFilter);
 
     let matchesStock = true;
     if (stockFilter === 'moved') {
@@ -2487,7 +2489,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
                 </div>
                 <span className="text-[8px] text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded-sm font-black font-sans uppercase">Produção</span>
               </div>
-              <div className="bg-white border border-amber-300 p-3 flex items-center justify-between"><div><span className="text-[8px] font-black uppercase tracking-widest text-amber-700 block">Reposição pendente</span><span className="mt-0.5 block text-xl font-black">{orders.filter(order => order.stockFulfillment === 'pending_replenishment' && !isAdminOrderCancelled(order)).length}</span></div><span className="text-[8px] bg-amber-50 px-2 py-1 font-bold">Pedidos sem saldo</span></div>
+              <button type="button" onClick={() => { setOrderListView('all'); setStatusFilter(statusFilter === 'stock_pending' ? 'all' : 'stock_pending'); }} className="bg-white border border-amber-300 p-3 flex items-center justify-between text-left"><div><span className="text-[8px] font-black uppercase tracking-widest text-amber-700 block">Reposição pendente</span><span className="mt-0.5 block text-xl font-black">{orders.filter(order => order.stockFulfillment === 'pending_replenishment' && !isAdminOrderCancelled(order)).length}</span></div><span className="text-[8px] bg-amber-50 px-2 py-1 font-bold">Pedidos sem saldo</span></button>
             </div>
           </div>
 
