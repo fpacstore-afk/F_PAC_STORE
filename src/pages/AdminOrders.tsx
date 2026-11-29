@@ -2440,7 +2440,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
             <>
               {/* INDICATOR CARDS (KPIs) - ESTAMPAS STANDARD PATTERN */}
           <div className="max-w-7xl mx-auto px-2 md:px-4 -translate-y-3 relative z-20">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
               <div 
                 onClick={() => setStatusFilter('all')}
                 className="bg-white border border-black/10 p-3 shadow-sm hover:shadow transition-shadow flex items-center justify-between cursor-pointer"
@@ -2487,6 +2487,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
                 </div>
                 <span className="text-[8px] text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded-sm font-black font-sans uppercase">Produção</span>
               </div>
+              <div className="bg-white border border-amber-300 p-3 flex items-center justify-between"><div><span className="text-[8px] font-black uppercase tracking-widest text-amber-700 block">Reposição pendente</span><span className="mt-0.5 block text-xl font-black">{orders.filter(order => order.stockFulfillment === 'pending_replenishment' && !isAdminOrderCancelled(order)).length}</span></div><span className="text-[8px] bg-amber-50 px-2 py-1 font-bold">Pedidos sem saldo</span></div>
             </div>
           </div>
 
