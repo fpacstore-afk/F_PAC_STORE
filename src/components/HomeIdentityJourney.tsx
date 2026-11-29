@@ -11,7 +11,8 @@ const details = [
 ];
 
 export function HomeIdentityJourney({ images }: { images?: string[] }) {
-  const [main, close, print] = [images?.[0], images?.[1] || images?.[0], images?.[2] || images?.[1] || images?.[0]];
+  const gallery = [...new Set((images || []).filter(Boolean))];
+  const [main, close, print] = [gallery[0], gallery[1] || gallery[0], gallery[2] || gallery[1] || gallery[0]];
   return (
     <section className="fpac-detail-section" data-home-identity-journey aria-labelledby="identity-journey-title">
       <div className="fpac-detail-panel">
