@@ -2,7 +2,7 @@ import { getDb } from '../firebase.js';
 import { mpService } from './mp.service.js';
 import { processPaymentUpdate } from './payment.service.js';
 import { verifyTrackingToken } from './tracking.service.js';
-import { getOrderPaidAmount, getOrderPaymentStatus, getOrderTotal } from '../utils/orderFinancial.js';
+import { getOrderPaidAmount, getOrderPaymentStatus, getOrderTotal, normalizePaymentStatus } from '../utils/orderFinancial.js';
 
 function paymentOrder(order: any, token: string) {
   const hashes = [order?.trackingAccessTokenHash, ...(Array.isArray(order?.trackingAccessTokenHashes) ? order.trackingAccessTokenHashes : [])].filter(Boolean);
@@ -13,7 +13,9 @@ function paymentOrder(order: any, token: string) {
 function state(order: any) {
   const total = getOrderTotal(order);
   const paid = getOrderPaidAmount(order);
-  const blockedPayment = ['approved', 'partially_paid', 'partially_refunded', 'refunded', 'cancelled', 'rejected', 'not_applicable'].includes(getOrderPaymentStatus(order));
+  const blockedStatuses = ['approved', 'partially_paid', 'partially_refunded', 'refunded', 'cancelled', 'rejected', 'not_applicable'];
+  const blockedPayment = [getOrderPaymentStatus(order), normalizePaymentStatus(order?.payment?.status || order?.paymentStatus)]
+    .some(status => blockedStatuses.includes(status));
   const cancelledOrder = ['cancelled', 'canceled', 'cancelado'].includes(String(order?.status || '').toLowerCase());
   return { total, paid, payable: !blockedPayment && !cancelledOrder && Number.isFinite(total) && total > 0 && paid === 0 };
 }
