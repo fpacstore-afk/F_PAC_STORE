@@ -219,7 +219,7 @@ export default function HomeV2() {
         </section>
       )}
 
-      <HomeIdentityJourney images={carouselProducts[0]?.images || []} />
+      <HomeIdentityJourney images={(carouselProducts.find(product => Array.isArray(product.images) && new Set(product.images.filter(Boolean)).size >= 3) || carouselProducts[0])?.images || []} />
 
       <section className="overflow-hidden border-b border-black/5 py-7 md:py-10" data-home-values>
         <div className="mx-auto grid max-w-7xl grid-cols-1 gap-3 px-5 min-[420px]:grid-cols-2 lg:grid-cols-4" role="region" aria-label="Benefícios F PAC STORE">
