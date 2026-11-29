@@ -4352,8 +4352,8 @@ Total: R$ ${totalSum.toFixed(2)}`;
                           onUploadStateChange={setIsManualArtworkUploading}
                           onDraftStateChange={setIsManualProductDraftDirty}
                           onAdd={(items) => {
-                            setTempItems((current) => [...current, ...items]);
-                            setStockControl('move');
+                            setTempItems((current) => [...current, ...items.map(item => ({ ...item, stockPending: true }))]);
+                            setStockControl('no_move');
                             toast.success('Produto adicionado. Você pode incluir outra peça, cor ou tamanho.');
                           }}
                         />{hasCustomManualItems && <p className="text-[10px] font-bold text-gray-600">Produtos já adicionados ao carrinho: {tempItems.filter((item) => item.mode === 'custom').length} linha(s). Preencha e adicione outra peça se precisar.</p>}</>
