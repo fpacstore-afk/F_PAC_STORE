@@ -82,7 +82,7 @@ import { completeMissingProductCosts } from './server/services/catalogProductCos
 import { recordAuditLog } from "./server/utils/auditLogger.js";
 import { migrateOrdersToCanonical } from "./server/services/migration.service.js";
 import { assertShippingOrderEligible, isLocalDeliveryOrder, canTransitionShippingStatus, normalizeShippingStatus, isShippingStatus } from "./server/services/stateMachine.service.js";
-import { verifyOrderTrackingAccess, sanitizeTrackingResponse } from "./server/services/tracking.service.js";
+import { verifyOrderTrackingAccess, sanitizeTrackingResponse, generateTrackingToken } from "./server/services/tracking.service.js";
 import { consumeStockReservation } from "./server/services/store.service.js";
 import { getInstagramConfiguration, getInstagramFeed, saveInstagramToken } from "./server/services/instagram.service.js";
 import { getPublicClubRanking } from "./server/services/club.service.js";
@@ -618,6 +618,22 @@ apiRouter.all("/admin/run-integrity-tests", adminApiLimiter, authenticateAdmin, 
 apiRouter.get("/admin/orders-maintenance/preview", adminApiLimiter, authenticateAdmin, previewHistoricalOrderCloseout);
 apiRouter.post("/admin/orders-maintenance/execute", adminApiLimiter, authenticateAdmin, executeHistoricalOrderCloseout);
 apiRouter.post("/admin/orders/manual", adminApiLimiter, authenticateAdmin, createManualOrderController);
+apiRouter.post("/admin/orders/:orderId/tracking-link", adminApiLimiter, authenticateAdmin, async (req, res) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  try {
+    const orderId = String(req.params.orderId || '');
+    if (!orderId || orderId.includes('/') || orderId.length > 160) return res.status(400).json({ message: 'Pedido inválido.' });
+    const ref = getDb().collection('orders').doc(orderId);
+    const snapshot = await ref.get();
+    if (!snapshot.exists || snapshot.data()?.isManual !== true) return res.status(404).json({ message: 'Pedido manual não encontrado.' });
+    const access = generateTrackingToken();
+    await ref.update({ trackingAccessTokenHashes: FieldValue.arrayUnion(access.hash) });
+    res.json({ url: `https://fpacstore.com.br/order/${encodeURIComponent(orderId)}?token=${encodeURIComponent(access.token)}` });
+  } catch (error: any) {
+    logger.error('Falha ao gerar link do pedido', error);
+    res.status(500).json({ message: 'Não foi possível gerar o link agora.' });
+  }
+});
 apiRouter.put("/admin/orders/:orderId/custom-details", adminApiLimiter, authenticateAdmin, editManualCustomOrderController);
 apiRouter.get("/admin/orders/:orderId/edit-history", adminApiLimiter, authenticateAdmin, getManualOrderEditHistoryController);
 apiRouter.post(

@@ -4,7 +4,7 @@ import { Download, Image, MessageCircle, RefreshCw, Save, Search, Send, Share2 }
 import toast from 'react-hot-toast';
 
 type FollowupOrder = {
-  id: string; customerName: string; phone: string; email: string; createdAt: string;
+  id: string; customerName: string; phone: string; email: string; createdAt: string; deliveryDate?: string;
   items: Array<{ name: string; color: string; size: string; quantity: number }>;
   surveyStatus: string; repurchaseStatus: string; surveyEmailStatus: string; repurchaseEmailStatus: string;
   marketingConsent: boolean; emailConsent: boolean; whatsappConsent: boolean;
@@ -135,9 +135,9 @@ export default function AdminPostPurchase() {
 
     <div className="flex items-center gap-2 border border-black/10 bg-white px-3"><Search size={16}/><input className="min-h-11 w-full outline-none" placeholder="Buscar cliente ou pedido" value={search} onChange={e => setSearch(e.target.value)}/></div>
     {loading ? <p className="p-8 text-center">Carregando pedidos pagos…</p> : filtered.length === 0 ? <p className="border border-black/10 bg-white p-8 text-center text-sm">Nenhum pedido pago com telefone ou e-mail encontrado.</p> : <section className="space-y-3">
-      {filtered.map(order => <article key={order.id} className="space-y-4 border border-black/10 bg-white p-4">
-        <div className="flex flex-wrap justify-between gap-3"><div><h3 className="font-black">{order.customerName}</h3><p className="text-xs text-gray-500">Pedido #{order.id} · {new Date(order.createdAt).toLocaleDateString('pt-BR')} · {order.phone || order.email}</p><p className="mt-1 text-xs">{order.items.map(item => `${item.quantity}× ${item.name} (${item.color}, ${item.size})`).join(' · ')}</p><p className="mt-1 text-xs text-gray-600">Consentimento: e-mail {order.emailConsent ? 'sim' : 'não'} · WhatsApp {order.whatsappConsent ? 'sim' : 'não'}</p></div><span className={`h-fit px-2 py-1 text-[10px] font-bold ${order.marketingConsent ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'}`}>{order.marketingConsent ? 'Opt-in registrado' : 'Sem aceite para automação'}</span></div>
-        <div className="flex flex-wrap gap-2">
+      {filtered.map(order => <details key={order.id} className="group border border-black/10 bg-white p-4">
+        <summary className="flex cursor-pointer flex-wrap justify-between gap-3"><div><h3 className="font-black">{order.customerName}</h3>{order.deliveryDate && <p className="mt-1 inline-block bg-amber-100 px-2 py-1 text-sm font-bold text-black">Entrega prevista: {new Date(order.deliveryDate).toLocaleDateString('pt-BR', {timeZone:'UTC'})}</p>}<p className="text-xs text-gray-500">Pedido #{order.id} · {new Date(order.createdAt).toLocaleDateString('pt-BR')} · {order.phone || order.email}</p><p className="mt-1 text-xs">{order.items.map(item => `${item.quantity}× ${item.name} (${item.color}, ${item.size})`).join(' · ')}</p><p className="mt-1 text-xs text-gray-600">Consentimento: e-mail {order.emailConsent ? 'sim' : 'não'} · WhatsApp {order.whatsappConsent ? 'sim' : 'não'}</p></div><span className={`h-fit px-2 py-1 text-[10px] font-bold ${order.marketingConsent ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'}`}>{order.marketingConsent ? 'Opt-in registrado' : 'Sem aceite para automação'}</span></summary>
+        <div className="mt-4 flex flex-wrap gap-2">
           <button onClick={() => void prepareWhatsApp(order, 'survey')} disabled={!order.phone} className="flex items-center gap-2 border border-black px-3 py-2 text-xs font-bold disabled:opacity-40"><Send size={14}/> Preparar pesquisa 7 dias <span className="text-gray-500">· {order.surveyStatus}</span></button>
           <button onClick={() => void prepareWhatsApp(order, 'repurchase')} disabled={!order.phone || !settings.discountPercent} className="flex items-center gap-2 border border-black px-3 py-2 text-xs font-bold disabled:opacity-40"><MessageCircle size={14}/> Cupom + WhatsApp 30 dias <span className="text-gray-500">· {order.repurchaseStatus}</span></button>
           <span className="self-center text-xs text-gray-600">E-mail pesquisa: {order.surveyEmailStatus} · recompra: {order.repurchaseEmailStatus}</span>
@@ -161,7 +161,7 @@ export default function AdminPostPurchase() {
           <button onClick={() => void saveResponse(order)} className="self-end bg-[#eab308] px-3 py-2 text-xs font-black uppercase">Registrar resposta</button>
         </div>
         {draftFor(order).checkoutDifficulty === 'yes' && <input className="w-full border p-2 text-sm" placeholder="Qual foi a dificuldade?" value={draftFor(order).difficultyDetails || ''} onChange={e => updateDraft(order, { difficultyDetails: e.target.value })}/>}
-      </article>)}
+      </details>)}
     </section>}
   </main>;
 }

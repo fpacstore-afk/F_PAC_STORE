@@ -10,7 +10,8 @@ const details = [
   { title: 'Sua identidade', copy: 'Escolha a estampa que combina com você.' },
 ];
 
-export function HomeIdentityJourney({ image, detailImage }: { image?: string; detailImage?: string }) {
+export function HomeIdentityJourney({ images }: { images?: string[] }) {
+  const [main, close, print] = [images?.[0], images?.[1] || images?.[0], images?.[2] || images?.[1] || images?.[0]];
   return (
     <section className="fpac-detail-section" data-home-identity-journey aria-labelledby="identity-journey-title">
       <div className="fpac-detail-panel">
@@ -24,9 +25,9 @@ export function HomeIdentityJourney({ image, detailImage }: { image?: string; de
           <Link to="/catalog/all" className="fpac-detail-link">Explore as peças <ArrowUpRight size={16} /></Link>
         </div>
         <div className="fpac-detail-images" data-motion-reveal="image">
-          <div className="fpac-detail-main"><StorefrontImage src={image} fallback={fallback} sizes="(max-width: 767px) 90vw, 550px" alt="Peça da coleção F PAC" loading="lazy" decoding="async" /></div>
-          <figure><StorefrontImage src={image} fallback={fallback} sizes="(max-width: 767px) 43vw, 270px" alt="Aproximação da peça F PAC" loading="lazy" decoding="async" /><figcaption>Detalhe da peça</figcaption></figure>
-          <figure><StorefrontImage src={detailImage || image} fallback={fallback} sizes="(max-width: 767px) 43vw, 270px" alt="Visual da coleção F PAC" loading="lazy" decoding="async" /><figcaption>Estampa em foco</figcaption></figure>
+          <div className="fpac-detail-main"><StorefrontImage src={main} fallback={fallback} sizes="(max-width: 767px) 90vw, 550px" alt="Peça da coleção F PAC" loading="lazy" decoding="async" /></div>
+          <figure><StorefrontImage src={close} fallback={fallback} sizes="(max-width: 767px) 43vw, 270px" alt="Aproximação da peça F PAC" loading="lazy" decoding="async" /><figcaption>Detalhe da peça</figcaption></figure>
+          <figure><StorefrontImage src={print} fallback={fallback} sizes="(max-width: 767px) 43vw, 270px" alt="Visual da coleção F PAC" loading="lazy" decoding="async" /><figcaption>Estampa em foco</figcaption></figure>
         </div>
       </div>
     </section>

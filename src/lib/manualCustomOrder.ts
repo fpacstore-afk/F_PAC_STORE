@@ -13,6 +13,7 @@ export interface ManualCustomArtworkInput {
   image?: string;
   status?: string;
   costRuleId?: string;
+  quantityPerPiece?: string;
 }
 
 export interface ManualCustomSizeInput {
@@ -103,6 +104,7 @@ export function buildManualCustomOrderLines(input: ManualCustomOrderInput) {
       printSize: catalogStampId ? (stockPrintSize || undefined) : artSize,
       stockPrintSize: catalogStampId ? (stockPrintSize || undefined) : undefined,
       artSize,
+      quantityPerPiece: Math.max(1, Math.min(20, Number(art.quantityPerPiece) || 1)),
       notes: String(art.notes || '').trim(),
       image: art.image || '',
       status: art.status || 'active',
@@ -118,8 +120,8 @@ export function buildManualCustomOrderLines(input: ManualCustomOrderInput) {
     garmentColor,
     notes: String(input.notes || '').trim(),
     ...(input.costRecipe ? { costRecipe: input.costRecipe } : {}),
-    artworks: artworks.map(({ id, name, code, location, color, printSize, stockPrintSize, artSize, notes, image, source, costRuleId }) => ({
-      id, name, code, location, color, printSize, stockPrintSize, artSize, notes, image, source, ...(costRuleId ? { costRuleId } : {}),
+    artworks: artworks.map(({ id, name, code, location, color, printSize, stockPrintSize, artSize, quantityPerPiece, notes, image, source, costRuleId }) => ({
+      id, name, code, location, color, printSize, stockPrintSize, artSize, quantityPerPiece, notes, image, source, ...(costRuleId ? { costRuleId } : {}),
     })),
   };
 

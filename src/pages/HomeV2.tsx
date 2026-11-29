@@ -219,7 +219,7 @@ export default function HomeV2() {
         </section>
       )}
 
-      <HomeIdentityJourney image={carouselProducts[0]?.images?.[0] || aboutImage} detailImage={carouselProducts.find(product => productMatchesCommercialLine(product, 'mark'))?.images?.[0]} />
+      <HomeIdentityJourney images={carouselProducts[0]?.images || []} />
 
       <section className="overflow-hidden border-b border-black/5 py-7 md:py-10" data-home-values>
         <div className="mx-auto grid max-w-7xl grid-cols-1 gap-3 px-5 min-[420px]:grid-cols-2 lg:grid-cols-4" role="region" aria-label="Benefícios F PAC STORE">
@@ -310,6 +310,7 @@ export default function HomeV2() {
             <h2 id="home-history-title">Nossa história</h2>
           </div>
           <div className="fpac-home-history-copy" data-motion-reveal>
+            {aboutImage && <img src={aboutImage} alt="Nossa história na F PAC STORE" loading="lazy" className="fpac-home-history-photo" />}
             <p>A F PAC nasceu em junho de 2026, fundada por Fábio Oliveira João. A ideia era criar uma marca do zero e construir uma história própria.</p>
             <p>A escolha pelas roupas veio de algo que já fazia parte da sua vida: o estilo que ele veste e gosta. Criar a F PAC foi uma forma de explorar esse universo e oferecer peças que ele próprio usa.</p>
             <p>O nome F PAC tem origem em um apelido que acompanhou Fábio durante o serviço militar e que, depois, deu nome à marca.</p>
