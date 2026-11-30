@@ -631,7 +631,7 @@ export const AdminPromotions: React.FC = () => {
                   />
                   <div>
                     <span className="text-[9px] font-black uppercase tracking-widest text-black block">Permitir Acúmulo com Outros</span>
-                    <span className="text-[8px] text-gray-500 font-bold uppercase tracking-wide">Permite acumular com descontos automáticos de checkout (PIX, frete)</span>
+                    <span className="text-[8px] text-gray-500 font-bold uppercase tracking-wide">Permite acumular com condições automáticas de frete</span>
                   </div>
                 </label>
               </div>
@@ -658,7 +658,6 @@ export const AdminPromotions: React.FC = () => {
                   <option value="free_shipping_regional">Frete Grátis Regional (Cidade/CEP)</option>
                   <option value="cashback">Campanha de Cashback</option>
                   <option value="brinde">Cupom com Brinde Automático</option>
-                  <option value="pix_discount">Desconto Exclusivo pagamento Pix</option>
                   <option value="cupom">Cupom exclusivo da campanha</option>
                   <option value="category">Desconto Segmentado por Categoria</option>
                   <option value="min_value">Valor Mínimo do Carrinho</option>
@@ -699,7 +698,7 @@ export const AdminPromotions: React.FC = () => {
                       className="w-full text-xs font-mono font-black border-2 border-black p-3 outline-none focus:border-[#eab308]"
                       placeholder="Ex: STREET15"
                     />
-                    <p className="mt-2 text-xs text-gray-600">O código é da campanha. O desconto incide sobre os itens elegíveis e substitui outras ofertas da campanha. Frete e Pix seguem as condições da sacola.</p>
+                    <p className="mt-2 text-xs text-gray-600">O código é da campanha. O desconto incide sobre os itens elegíveis e substitui outras ofertas da campanha. O frete segue as condições da sacola.</p>
                   </div>
                 )}
 
@@ -1092,7 +1091,7 @@ export const AdminPromotions: React.FC = () => {
                             {promo.discount_type === 'free_shipping' && 'Frete Grátis Completo'}
                             {promo.discount_type === 'free_shipping_regional' && 'Frete Grátis Regional'}
                             {promo.discount_type === 'cashback' && `Cashback ${promo.cashback_percentage === null ? 0 : promo.cashback_percentage ?? promo.discount_value ?? 0}%`}
-                            {promo.discount_type === 'pix_discount' && `Super Pix ${promo.pix_discount === null ? 0 : promo.pix_discount ?? promo.discount_value ?? 0}% OFF`}
+                            {promo.discount_type === 'pix_discount' && 'Campanha Pix antiga — desativada para novas compras'}
                             {promo.discount_type === 'combo' && `Combo ${promo.combo_qty} itens -${promo.combo_discount_percent ?? 0}%`}
                             {promo.discount_type === 'progressive' && `Desconto Progressivo`}
                             {promo.discount_type === 'cupom' && `CUPOM: ${promo.coupon_code}`}
