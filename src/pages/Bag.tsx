@@ -28,7 +28,7 @@ import { FREE_SHIPPING_MIN_PIECES, qualifiesForFreeShipping } from '../../shared
 export default function Bag() {
   const navigate = useNavigate();
   const { 
-    items, subtotal, couponDiscount, pixDiscount, pixDiscountRate, flashSaleDiscount, weeklyPromotionDiscount, weeklyPromotionLabel, total, coupon, shipping, observations, paymentMethod,
+    items, subtotal, couponDiscount, flashSaleDiscount, weeklyPromotionDiscount, weeklyPromotionLabel, total, coupon, shipping, observations, paymentMethod,
     customerInfo,
     addItem, removeItem, updateQuantity, setCoupon, setShipping, setObservations, setPaymentMethod,
     updateCustomer, recoveryConsent, setRecoveryConsent, postPurchaseMarketingConsent, setPostPurchaseMarketingConsent, postPurchaseEmailConsent, setPostPurchaseEmailConsent, recoveryCancellationPending, retryRecoveryCancellation
@@ -910,12 +910,6 @@ export default function Bag() {
                     <span className="text-[#eab308] font-black">{couponDiscount > 0 ? `- ${formatBRL(couponDiscount)}` : 'Não aplicado'}</span>
                   </div>
                 )}
-                {pixDiscount > 0 && (
-                  <div className="flex justify-between text-sm items-center">
-                    <span className="text-[#eab308] font-bold uppercase tracking-widest text-[10px]">Desconto PIX ({pixDiscountRate || 5}%)</span>
-                    <span className="text-[#eab308] font-black">- {formatBRL(pixDiscount)}</span>
-                  </div>
-                )}
               </div>
 
               <div className="mb-10 space-y-4">
@@ -939,7 +933,7 @@ export default function Bag() {
                     )}
                   >
                     <QrCode size={20} />
-                    <span className="text-[10px] font-bold uppercase tracking-tighter">PIX ({pixDiscountRate || 5}% OFF)</span>
+                    <span className="text-[10px] font-bold uppercase tracking-tighter">PIX</span>
                   </button>
                 </div>
               </div>
