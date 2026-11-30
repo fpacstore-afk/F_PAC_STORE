@@ -290,10 +290,6 @@ export function Navbar() {
                           <span className="text-[9px] md:text-[11px] font-black uppercase tracking-[0.2em]">FRETE GRÁTIS ACIMA DE 2 PEÇAS</span>
                         </div>
 
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm md:text-base">💳</span>
-                          <span className="text-[9px] md:text-[11px] font-black uppercase tracking-[0.2em]">5% OFF NO PIX</span>
-                        </div>
                       </div>
                     )}
                   </div>
