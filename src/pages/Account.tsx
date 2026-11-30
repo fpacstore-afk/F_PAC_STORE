@@ -22,7 +22,7 @@ export default function Account() {
   const lastMethod = (() => {
     try { return window.localStorage.getItem('fpac:last-sign-in-method'); }
     catch { return null; }
-  });
+  })();
   const [isAuthLoading, setIsAuthLoading] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
   const [verificationBusy, setVerificationBusy] = useState(false);
