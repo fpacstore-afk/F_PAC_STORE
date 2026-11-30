@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { RotateCcw, Save, Shirt, LockKeyhole, Eye, EyeOff } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { RotateCcw, Save, Shirt, LockKeyhole, Eye, EyeOff, ArrowLeft, ArrowRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { ProductMockupSprite } from '../ProductMockupSprite';
 import type { ProductVisualKind } from '../../lib/productPresentation';
@@ -50,12 +50,47 @@ const money = (value: string) => {
   return Number.isFinite(number) && number >= 0 ? number : 0;
 };
 
+type GalleryItem = { kind: ProductVisualKind; name: string; piece: Piece };
+const galleryItems: GalleryItem[] = [
+  ...models.map(model => ({ ...model, piece: 'top' as Piece })),
+  { kind: 'shorts', name: 'Bermuda', piece: 'shorts' },
+  { kind: 'cap', name: 'Boné', piece: 'cap' },
+];
+
+function GalleryCard({ item, index, color, selected, onSelect }: {
+  item: GalleryItem; index: number; color: Color; selected: boolean; onSelect: () => void;
+}) {
+  const [flipped, setFlipped] = useState(false);
+  return <article className={`rack-gallery-card ${flipped ? 'is-flipped' : ''} ${selected ? 'is-selected' : ''}`}
+    style={{ animationDelay: `${index * 65}ms` }}>
+    <span className="rack-gallery-hook" aria-hidden="true" />
+    <div className="rack-gallery-image" role="img" aria-label={`${item.name}, ${color.name}. Costas inicialmente; frente ao passar o mouse ou tocar em Ver frente.`}>
+      <ProductMockupSprite kind={item.kind} tone={color.hex} view="back" className="rack-gallery-face rack-gallery-back" />
+      <ProductMockupSprite kind={item.kind} tone={color.hex} view="front" className="rack-gallery-face rack-gallery-front" />
+      <span className="rack-gallery-angle rack-gallery-angle-back">COSTAS</span>
+      <span className="rack-gallery-angle rack-gallery-angle-front">FRENTE</span>
+    </div>
+    <div className="rack-gallery-meta">
+      <span>{String(index + 1).padStart(2, '0')} / {item.piece === 'top' ? 'CAMISETA' : item.piece === 'shorts' ? 'INFERIOR' : 'ACESSÓRIO'}</span>
+      <strong>{item.name}</strong><small>{color.name}</small>
+      <div className="rack-gallery-actions">
+        <button type="button" className="rack-flip-button" onClick={() => setFlipped(value => !value)}
+          aria-label={`${flipped ? 'Ver costas' : 'Ver frente'} de ${item.name}`}>{flipped ? 'Ver costas' : 'Ver frente'}</button>
+        <button type="button" className="rack-select-button" aria-pressed={selected} onClick={onSelect}>
+          {selected ? '✓ No look' : '+ Usar no look'}
+        </button>
+      </div>
+    </div>
+  </article>;
+}
+
 export default function VirtualRackPrototype() {
   const { user, loading } = useAuth();
   const owner = Boolean(user && isAdminIdentity(user) && user.email?.trim().toLowerCase() === 'fpacstore@gmail.com' && user.emailVerified);
   const [draft, setDraft] = useState<RackDraft>(initial);
   const [saved, setSaved] = useState(true);
   const [message, setMessage] = useState('');
+  const galleryRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!owner || !user) return;
@@ -113,18 +148,26 @@ export default function VirtualRackPrototype() {
     </header>
 
     <div className="rack-layout">
-      <div className="rack-stage" aria-label="Prévia visual da combinação">
+      <div className="rack-stage" aria-label="Arara virtual de modelos">
         <div className="rack-stage-top"><span>F PAC / LOOK STUDIO</span><span>PRÉVIA ILUSTRATIVA</span></div>
-        <div className="rack-rail" aria-hidden="true" />
-        <div className={`rack-hangers rack-count-${active.length}`}>
-          {active.map(piece => <div className="rack-look" key={piece}>
-            <span className="rack-hook" aria-hidden="true" />
-            <ProductMockupSprite kind={draft[piece].kind} tone={draft[piece].color.hex} view={draft.view}
-              className="rack-look-image" label={`${draft[piece].name || 'Peça'} ${draft[piece].color.name} vista ${draft.view === 'front' ? 'frontal' : 'traseira'}`} />
-            <div className="rack-look-info"><span>{piece === 'top' ? '01 / SUPERIOR' : piece === 'shorts' ? '02 / INFERIOR' : '03 / ACESSÓRIO'}</span><strong>{draft[piece].name || 'Sem nome'}</strong><small>{draft[piece].color.name}</small></div>
-          </div>)}
+        <div className="rack-stage-intro"><div><span>01 / EXPLORE</span><h2>Passe o mouse. <em>Veja a frente.</em></h2>
+          <p>Explore as peças na arara e escolha o que entra no seu look. No celular, toque em “Ver frente”.</p></div>
+          <div className="rack-gallery-nav" role="group" aria-label="Navegar pela arara">
+            <button type="button" aria-label="Peças anteriores" onClick={() => galleryRef.current?.scrollBy({ left: -280, behavior: 'smooth' })}><ArrowLeft size={19} /></button>
+            <button type="button" aria-label="Próximas peças" onClick={() => galleryRef.current?.scrollBy({ left: 280, behavior: 'smooth' })}><ArrowRight size={19} /></button>
+          </div>
         </div>
-        <div className="rack-stage-bottom"><span>ARRASTE O OLHAR. MONTE A IDENTIDADE.</span><span>F PAC STORE ©</span></div>
+        <div className="rack-rail" aria-hidden="true" />
+        <div className="rack-gallery" ref={galleryRef} aria-label="Modelos de teste disponíveis">
+          {galleryItems.map((item, index) => <GalleryCard key={item.kind} item={item} index={index}
+            color={draft[item.piece].color}
+            selected={draft[item.piece].enabled && draft[item.piece].kind === item.kind}
+            onSelect={() => {
+              if (item.piece === 'top') update('top', { kind: item.kind, name: item.name, enabled: true });
+              else update(item.piece, { enabled: !draft[item.piece].enabled });
+            }} />)}
+        </div>
+        <div className="rack-stage-bottom"><span>DESLIZE PARA VER MAIS MODELOS →</span><span>F PAC STORE ©</span></div>
       </div>
 
       <aside className="rack-panel" aria-label="Controles da arara virtual">
@@ -137,6 +180,17 @@ export default function VirtualRackPrototype() {
         <div className="rack-view" role="group" aria-label="Ângulo de visualização">
           <button type="button" onClick={() => setView('front')} aria-pressed={draft.view === 'front'}><Eye size={16} /> Frente</button>
           <button type="button" onClick={() => setView('back')} aria-pressed={draft.view === 'back'}><EyeOff size={16} /> Costas</button>
+        </div>
+
+        <div className="rack-composition" aria-label="Look selecionado">
+          <strong>SEU LOOK EM TESTE</strong>
+          <div className="rack-composition-pieces">
+            {active.map(piece => <div key={piece} className="rack-composition-piece">
+              <ProductMockupSprite kind={draft[piece].kind} tone={draft[piece].color.hex} view={draft.view}
+                className="rack-composition-image" label={`${draft[piece].name}, vista ${draft.view === 'front' ? 'frontal' : 'traseira'}`} />
+              <span>{draft[piece].name}</span>
+            </div>)}
+          </div>
         </div>
 
         {(['top', 'shorts', 'cap'] as Piece[]).map((piece, index) => <div className="rack-editor" key={piece}>
@@ -154,7 +208,7 @@ export default function VirtualRackPrototype() {
           </div>}
         </div>)}
 
-        <div className="rack-total"><span>{active.length} {active.length === 1 ? 'peça selecionada' : 'peças selecionadas'}</span><strong>{hasAllPrices ? total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : 'Preço a definir'}</strong></div>
+        <div className="rack-total"><span>{active.map(piece => draft[piece].name || 'Peça').join(' + ')} · {active.length} {active.length === 1 ? 'peça selecionada' : 'peças selecionadas'}</span><strong>{hasAllPrices ? total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : 'Preço a definir'}</strong></div>
         <p className="rack-note"><Shirt size={16} /> Fotos genéricas de referência. Cor simulada digitalmente; preço, estoque e disponibilidade ainda não estão conectados ao catálogo.</p>
         <div className="rack-footer"><button type="button" onClick={reset}><RotateCcw size={16} /> Reiniciar</button><button type="button" onClick={save}><Save size={16} /> Salvar teste</button></div>
         <p role="status" className="rack-status">{message || (saved ? 'Rascunho salvo localmente neste navegador.' : 'Alterações ainda não salvas.')}</p>
