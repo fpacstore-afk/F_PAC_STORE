@@ -358,7 +358,7 @@ export async function createManualOrderController(req: Request, res: Response) {
 
     // Notify a newly created active order only after persistence. Historical edits
     // and retries must not generate another customer receipt.
-    if (!existingOrder.exists && !suppressAutomaticNotifications && !['delivered', 'completed'].includes(String(order.shippingStatus || order.status || '').toLowerCase())) {
+    if (!existingOrder.exists && !order.paymentLinkRequested && !suppressAutomaticNotifications && !['delivered', 'completed'].includes(String(order.shippingStatus || order.status || '').toLowerCase())) {
       await dispatchStageNotification({ orderId, newStageId: 'received', changedBy: (req as any).user?.email || 'Admin', channels: { whatsapp: false } })
         .catch((error: any) => logger.warn(`[MANUAL-ORDER-EMAIL] ${orderId}: ${error.message}`));
     }

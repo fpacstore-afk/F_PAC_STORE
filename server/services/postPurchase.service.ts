@@ -64,7 +64,7 @@ export async function getPostPurchaseDashboard() {
     .sort((a: any, b: any) => millis(b.createdAt) - millis(a.createdAt)).slice(0, 300)
     .map((order: any) => ({
       id: order.id, customerName: clean(order.customer?.name || order.customerName || 'Cliente'),
-      phone: phoneOf(order), email: emailOf(order), createdAt: iso(order.createdAt),
+      phone: phoneOf(order), email: emailOf(order), createdAt: iso(order.createdAt), deliveryDate: order.deliveryDate || order.estimatedDeliveryDate || '',
       items: (order.items || []).map((item: any) => ({ name: clean(item.name), color: clean(item.color, 50), size: clean(item.size, 20), quantity: Number(item.quantity) || 1 })),
       satisfaction: order.postPurchaseSatisfaction || null,
       surveyStatus: order.postPurchaseSurveyStatus || 'pending',

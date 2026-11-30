@@ -34,10 +34,10 @@ function costItem(line: any, index: number): ItemInput {
   return {
     id: String(line.manualLineId || line.id || index), productId: recipe.productId, line: recipe.line,
     color: String(line.color || ''), size: String(line.size || ''), quantity: Number(line.quantity),
-    prints: (line.customDetails.artworks || []).map((art: any) => ({
+    prints: (line.customDetails.artworks || []).flatMap((art: any) => Array.from({ length: Math.max(1, Math.min(20, Number(art.quantityPerPiece) || 1)) }, () => ({
       stampId: art.costRuleId || recipe.printRuleId, ...artworkDimensions(art.artSize || art.stockPrintSize || art.printSize),
       position: String(art.location || 'Estampa'), manualCost: null,
-    })),
+    }))),
     extraIds: [...new Set(recipe.extraIds)], margin: 0, fee: 0,
     manualGarmentCost: null, manualSalePrice: Number(line.price || 0), description: '',
   };

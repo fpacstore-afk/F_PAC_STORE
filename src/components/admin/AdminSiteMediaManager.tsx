@@ -10,7 +10,6 @@ import { MediaSlotConfig, MediaType, MediaObjectFit } from '../../types/mediaSlo
 import { MediaSlot } from '../MediaSlot';
 import { InstagramMediaLibrary } from './InstagramMediaLibrary';
 import { invalidateSiteFeatures } from '../../hooks/useSiteFeatures';
-import { AdminCheckoutLinkBuilder } from './AdminCheckoutLinkBuilder';
 
 interface InstagramItem { id: string; mediaUrl: string; permalink: string; caption?: string; }
 interface InstagramStatus { configured: boolean; stale: boolean; fetchedAt: string | null; items: InstagramItem[]; }
@@ -82,7 +81,7 @@ export const AdminSiteMediaManager: React.FC = () => {
       setHero(data.heroMedia || slot('heroSlot', 'Hero desktop', data.heroUrl || ''));
       setHeroMobile(data.heroMobileMedia || slot('heroMobileSlot', 'Hero mobile', data.heroMobileUrl || ''));
       setLogo(data.logoMedia || slot('logoSlot', 'Logo da marca', data.imageUrl || DEFAULTS.logo.url, 'contain'));
-      setAbout(data.aboutMedia || slot('aboutSlot', 'Imagem institucional', data.aboutUrl || ''));
+      setAbout(data.aboutMedia || slot('aboutSlot', 'Nossa história · foto da Home', data.aboutUrl || ''));
       setCatalog1(data.catalogSlot1 || slot('catalogSlot1', 'Catálogo de estampas 01', data.catalogImage1 || '', 'contain'));
       setCatalog2(data.catalogSlot2 || slot('catalogSlot2', 'Catálogo de estampas 02', data.catalogImage2 || '', 'contain'));
     }
@@ -230,7 +229,6 @@ export const AdminSiteMediaManager: React.FC = () => {
         </button>
       </section>
 
-      <AdminCheckoutLinkBuilder />
 
       <section className="border border-black/10 bg-white p-4 md:p-5">
         <div className="mb-5 border-b border-black/10 pb-5">
@@ -247,7 +245,7 @@ export const AdminSiteMediaManager: React.FC = () => {
 
       <InstagramMediaLibrary />
 
-      <section><h2 className="mb-3 border-l-4 border-[#eab308] bg-black/5 p-2 text-xs font-black uppercase">Mídias principais da Home</h2><div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{renderCard(hero, setHero, 'aspect-[16/9]')}{renderCard(heroMobile, setHeroMobile, 'aspect-[9/16]')}{renderCard(logo, setLogo)}{renderCard(about, setAbout)}{renderCard(catalog1, setCatalog1)}{renderCard(catalog2, setCatalog2)}</div></section>
+      <section><h2 className="mb-3 border-l-4 border-[#eab308] bg-black/5 p-2 text-xs font-black uppercase">Mídias principais da Home</h2><div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{renderCard(hero, setHero, 'aspect-[16/9]')}{renderCard(heroMobile, setHeroMobile, 'aspect-[9/16]')}{renderCard(logo, setLogo)}<div><p className="mb-2 text-sm font-bold">Nossa história</p><p className="mb-3 text-xs text-gray-600">Envie aqui a foto que aparecerá junto ao texto da nossa história na Home.</p>{renderCard({ ...about, name: 'Nossa história · foto da Home' }, setAbout)}</div>{renderCard(catalog1, setCatalog1)}{renderCard(catalog2, setCatalog2)}</div></section>
     </div>
   );
 };

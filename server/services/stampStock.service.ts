@@ -90,7 +90,7 @@ async function collectRequirementInputs(transaction: Transaction, db: Firestore,
         addRequirement(requirements, {
           stampId: String(print.stampId || ''),
           printSize: print.printSize || print.size,
-          quantity,
+          quantity: quantity * Math.max(1, Math.min(20, Math.trunc(Number(print.quantityPerPiece) || 1))),
         });
       }
       continue;
@@ -102,7 +102,7 @@ async function collectRequirementInputs(transaction: Transaction, db: Firestore,
         addRequirement(requirements, {
           stampId: String(print.stampId || ''),
           printSize: print.printSize || print.size,
-          quantity,
+          quantity: quantity * Math.max(1, Math.min(20, Math.trunc(Number(print.quantityPerPiece) || 1))),
         });
       }
     }

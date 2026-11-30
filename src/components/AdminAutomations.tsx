@@ -50,6 +50,7 @@ export function AdminAutomations({ embedded = false }: { embedded?: boolean }) {
   const [data, setData] = useState<{ metrics: AutomationMetric; checkouts: LeadItem[]; logs: LogEntry[] } | null>(null);
   const [filterPeriod, setFilterPeriod] = useState<'HOJE' | '7_DIAS' | '30_DIAS' | 'TOTAL'>('TOTAL');
   const [loadError, setLoadError] = useState('');
+  const [leadSearch, setLeadSearch] = useState('');
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
   const [cronRunning, setCronRunning] = useState(false);
 
@@ -118,6 +119,8 @@ export function AdminAutomations({ embedded = false }: { embedded?: boolean }) {
     const oneDay = 24 * 60 * 60 * 1000;
 
     return data.checkouts.filter((lead) => {
+      const needle = leadSearch.trim().toLocaleLowerCase('pt-BR');
+      if (needle && ![lead.customer_name, lead.email, lead.phone, lead.id].some(value => String(value || '').toLocaleLowerCase('pt-BR').includes(needle))) return false;
       let leadTime = now;
       if (lead.last_interaction) {
         leadTime = new Date(lead.last_interaction).getTime();
@@ -137,7 +140,7 @@ export function AdminAutomations({ embedded = false }: { embedded?: boolean }) {
           return true;
       }
     });
-  }, [data?.checkouts, filterPeriod]);
+  }, [data?.checkouts, filterPeriod, leadSearch]);
 
   // Calculate dynamic metrics based on filtered leads list
   const filteredMetrics = React.useMemo(() => {
@@ -281,11 +284,12 @@ export function AdminAutomations({ embedded = false }: { embedded?: boolean }) {
 
       {/* Table Section */}
       <div className="bg-white border">
-        <div className="p-6 border-b border-black/[0.06] flex items-center justify-between bg-gray-50/50">
+        <div className="p-4 border-b border-black/[0.06] flex flex-wrap items-center justify-between gap-3 bg-gray-50/50">
           <h3 className="text-xs font-black uppercase tracking-widest">Controle de Leads de Sacola</h3>
           <span className="text-[8px] font-bold text-gray-400 uppercase tracking-widest">
             Exibindo {filteredLeads.length} leads
           </span>
+          <input type="search" aria-label="Buscar cliente no CRM" value={leadSearch} onChange={event => setLeadSearch(event.target.value)} placeholder="Buscar cliente, telefone ou e-mail" className="min-h-11 w-full max-w-sm border border-black/20 bg-white px-3 text-xs" />
         </div>
         
         {filteredLeads.length === 0 ? (
@@ -363,6 +367,7 @@ export function AdminAutomations({ embedded = false }: { embedded?: boolean }) {
                       </td>
 
                       <td className="p-4 text-right">
+                        {lead.phone?.replace(/\D/g, '').length >= 10 && <a href={`https://wa.me/${lead.phone.replace(/\D/g, '').length <= 11 ? '55' : ''}${lead.phone.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer" className="mr-2 inline-block border border-green-700 px-3 py-2 text-[9px] font-black text-green-800">Abrir WhatsApp</a>}
                         <button
                           disabled={actionLoadingId === lead.id || lead.recovery_status === 'recovered'}
                           onClick={() => handleManualResend(lead.id)}
@@ -384,7 +389,7 @@ export function AdminAutomations({ embedded = false }: { embedded?: boolean }) {
       </div>
 
       {/* Terminal Realtime Logs View */}
-      <div className="bg-black text-[#5dd39e] p-6 font-mono border border-black rounded-sm shadow-xl space-y-4">
+      <details className="border border-black/10 bg-white p-4"><summary className="cursor-pointer text-xs font-black uppercase">Histórico de eventos da automação</summary><div className="mt-3 bg-black text-[#5dd39e] p-6 font-mono space-y-4">
         <div className="flex items-center justify-between border-b border-white/10 pb-3">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-[#5dd39e] animate-pulse"></span>
@@ -421,7 +426,7 @@ export function AdminAutomations({ embedded = false }: { embedded?: boolean }) {
             })
           )}
         </div>
-      </div>
+      </div></details>
     </div>
   );
 }

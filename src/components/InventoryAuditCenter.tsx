@@ -326,8 +326,8 @@ export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?
       </header>
 
       <div className="border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950">Conte as lisas uma única vez por modelo, cor e tamanho. A capacidade compartilhada dos desenhos não entra na soma física. Peças enviadas à estamparia aparecem em produção, separadamente. Quantidades antigas de estampadas ficam fora do saldo físico confirmado até a contagem; informe zero quando não existir peça pronta.</div>
-      <section className="border border-[#eab308] bg-white p-4 text-sm" aria-label="Pendências Zimm da contagem">
-        <h2 className="font-black">Concluir 14 peças da contagem · Zimm</h2>
+      <details className="border border-[#eab308] bg-white p-4 text-sm" aria-label="Pendências Zimm da contagem">
+        <summary className="cursor-pointer font-black">Concluir 14 peças da contagem · Zimm</summary>
         <p className="mt-1 text-xs">Básica Comfort (algodão 30.1): 6; Dry Fit (poliéster 140 g/m²): 8. XG da Básica permanece XG, separado de G1; a ficha fotografada só informa medidas até GG. Esta operação substitui apenas os saldos dessas variações, sem entrada adicional.</p>
         {pendingZimmError && <p role="alert" className="mt-2 text-red-700">{pendingZimmError}</p>}
         {pendingZimm && <>
@@ -338,7 +338,7 @@ export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?
           <details className="mt-2"><summary className="cursor-pointer font-bold">Ver quantidades por SKU</summary><ul className="mt-2 max-h-44 overflow-auto text-xs">{pendingZimm.lines.map((line: any) => <li key={line.sku}>{line.sku}: {line.previousPhysical} → {line.counted} {line.reserved ? `(${line.reserved} reservado)` : ''}</li>)}</ul></details>
           <button type="button" disabled={applyingZimm || pendingZimm.alreadyApplied || pendingZimm.conflicts.length > 0 || pendingZimm.countedTotal !== 14} onClick={applyZimmCount} className="mt-3 min-h-11 bg-black px-4 font-bold text-[#eab308] disabled:opacity-50">{pendingZimm.alreadyApplied ? 'Contagem já aplicada' : applyingZimm ? 'Conferindo...' : 'Confirmar saldos finais das 14 peças'}</button>
         </>}
-      </section>
+      </details>
       <section className="border border-black/10 bg-white p-4 space-y-2">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div><h2 className="text-sm font-black uppercase">Modelos e golas no inventário</h2><p className="mt-1 text-xs text-gray-600">Prepara as grades separadas por fornecedor, modelagem e gola, incluindo as variações zeradas para a contagem. Os saldos atuais não são copiados.</p></div>
@@ -366,18 +366,25 @@ export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?
           <FilterButton active={stockType === 'printed'} onClick={() => setStockType('printed')}>Peças estampadas</FilterButton>
           <FilterButton active={stockType === 'all'} onClick={() => setStockType('all')}>Todos</FilterButton>
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-[1fr_220px]">
+          <label className="text-xs font-bold">Buscar produto, referência ou cor<input type="search" value={filters.search} onChange={event => setFilters(current => ({ ...current, search: event.target.value }))} placeholder="Digite para localizar a peça" className="mt-1 block min-h-11 w-full border border-black/20 px-3 py-2 font-normal" /></label>
+          <label className="text-xs font-bold">Etapa<select value={filters.situation} onChange={event => setFilters(current => ({ ...current, situation: event.target.value as InventoryAuditFilters['situation'] }))} className="mt-1 block min-h-11 w-full border border-black/20 px-3 py-2 font-normal"><option value="all">Todas</option><option value="uncounted">Faltam contar</option><option value="counted">Já contadas</option><option value="difference">Divergências</option></select></label>
+        </div>
+        <p className="text-xs font-bold">{allCountedRows.length} de {rows.length} variações contadas neste mês. Digite a quantidade real na linha; zero significa que você conferiu e não encontrou peças.</p>
+        <details className="border-t border-black/10 pt-3"><summary className="cursor-pointer text-xs font-black uppercase">Mais filtros de pesquisa</summary>
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="text-xs font-bold">Tipo de produto<select value={filters.stockFamily || ''} onChange={event => setFilters(current => ({ ...current, stockFamily:event.target.value, collar:'', productSlug:'', baseModel:'', color:'', size:'' }))} className="mt-1 block w-full border border-black/20 px-3 py-2 font-normal"><option value="">Os 7 tipos e registros para conferência</option>{STOCK_FAMILIES.map(family => <option key={family.id} value={family.id}>{family.label}</option>)}</select></label>
           <label className="text-xs font-bold">Gola<select value={filters.collar || ''} onChange={event => setFilters(current => ({ ...current, collar:event.target.value, productSlug:'', baseModel:'', color:'', size:'' }))} className="mt-1 block w-full border border-black/20 px-3 py-2 font-normal"><option value="">Todas / não se aplica</option><option value="classic_open">Gola tradicional</option><option value="high_closed">Gola alta</option><option value="unclassified">Gola a conferir</option></select></label>
-          <label className="text-xs font-bold">Buscar no inventário<input type="search" value={filters.search} onChange={event => setFilters(current => ({ ...current, search: event.target.value }))} placeholder="Produto, referência ou cor" className="mt-1 block w-full border border-black/20 px-3 py-2 font-normal" /></label>
+
           <label className="text-xs font-bold">Modelo<select value={filters.baseModel} onChange={event => setFilters(current => ({ ...current, baseModel: event.target.value, productSlug: '', color: '', size: '' }))} className="mt-1 block w-full border border-black/20 px-3 py-2 font-normal"><option value="">Todos os modelos</option>{filterOptions.models.map(model => <option key={model} value={model}>{model}</option>)}</select></label>
           <label className="min-w-0 text-xs font-bold">Produto<select value={filters.productSlug} onChange={event => setFilters(current => ({ ...current, productSlug: event.target.value, color: '', size: '' }))} className="mt-1 block w-full border border-black/20 px-3 py-2 font-normal"><option value="">Todos os produtos</option>{filterOptions.products.map(row => <option key={row.productSlug} value={row.productSlug}>{row.productName} · {row.productCode}</option>)}</select></label>
           <label className="text-xs font-bold">Cor<select value={filters.color} onChange={event => setFilters(current => ({ ...current, color: event.target.value, size: '' }))} className="mt-1 block w-full border border-black/20 px-3 py-2 font-normal"><option value="">Todas as cores</option>{filterOptions.colors.map(color => <option key={color} value={color}>{color}</option>)}</select></label>
           <label className="text-xs font-bold">Tamanho<select value={filters.size} onChange={event => setFilters(current => ({ ...current, size: event.target.value }))} className="mt-1 block w-full border border-black/20 px-3 py-2 font-normal"><option value="">Todos os tamanhos</option>{filterOptions.sizes.map(size => <option key={size} value={size}>{size}</option>)}</select></label>
-          <label className="text-xs font-bold">Situação<select value={filters.situation} onChange={event => setFilters(current => ({ ...current, situation: event.target.value as InventoryAuditFilters['situation'] }))} className="mt-1 block w-full border border-black/20 px-3 py-2 font-normal"><option value="all">Todas as situações</option><option value="positive">Com saldo físico</option><option value="zero">Saldo zero</option><option value="reserved">Com reservas</option><option value="unverified">Pronta entrega a conferir</option><option value="counted">Preenchidas nesta contagem</option><option value="uncounted">Ainda não preenchidas</option><option value="difference">Com divergência</option></select></label>
+
           <label className="text-xs font-bold">Ordenação<select value={filters.sortBy} onChange={event => setFilters(current => ({ ...current, sortBy: event.target.value as InventoryAuditFilters['sortBy'] }))} className="mt-1 block w-full border border-black/20 px-3 py-2 font-normal"><option value="product">Produto, cor e tamanho</option><option value="size">Tamanho, produto e cor</option></select></label>
           <button type="button" onClick={() => setFilters({ stockType: 'plain', search: '', productSlug: '', baseModel: '', color: '', size: '', situation: 'all', sortBy: 'product' })} className="self-end border border-black px-3 py-2 text-xs font-black uppercase">Limpar filtros</button>
         </div>
+        </details>
         <p className="text-xs text-gray-600">{visibleRows.length} de {rows.length} variações · tamanhos na ordem P → M → G → GG, mantendo cada produto e cor juntos. Os filtros não apagam as contagens preenchidas.</p>
       </section>
       {inventoryError && <p role="alert" className="text-red-700 text-sm">{inventoryError}</p>}

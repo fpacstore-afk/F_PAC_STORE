@@ -36,6 +36,8 @@ import { mergeProductsWithPrivateCosts, usePrivateProductCosts } from '../hooks/
 import { authenticatedFetch, parseApiJson } from '../lib/api';
 import { db } from '../lib/firebase';
 import { manualProductIdentity } from '../lib/manualProductIdentity';
+import { formatManualPaymentRequest } from '../../shared/manualPaymentMessage';
+import { manualWhatsAppUrl } from '../../shared/notificationContacts';
 import { buildManualCustomProduction, isPrivateManualArtworkUrl } from '../lib/manualCustomOrder';
 import { isJoinvilleCEP } from '../lib/shipping';
 import { cn, getEffectivePrice } from '../lib/utils';
@@ -210,6 +212,9 @@ interface Order {
   origin?: string;
   frete?: number;
   stockControl?: any;
+  stockFulfillment?: string;
+  stockPendingItems?: any[];
+  shippingMethod?: string;
   paymentMethodId?: string;
   shippingServiceId?: any;
   whatsappMessages?: {
@@ -290,8 +295,7 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
   const [orderSubView, setOrderSubView] = useState<'list' | 'reports' | 'logs'>('list');
   const [orderListView, setOrderListView] = useState<'active' | 'completed' | 'all'>('active');
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
-  const [showQuickLinkBuilder, setShowQuickLinkBuilder] = useState(false);
-  const [manualAdvanced, setManualAdvanced] = useState(false);
+  const [generatedOrderLink, setGeneratedOrderLink] = useState<{ orderId: string; url: string; phone: string; email: string; subject: string; whatsappText: string; emailBody: string } | null>(null);
   const [historicalSale, setHistoricalSale] = useState(false);
   const [saleDate, setSaleDate] = useState('');
   const [garmentHistory, setGarmentHistory] = useState('');
@@ -470,13 +474,13 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
     })));
   };
   const [itemQty, setItemQty] = useState(1);
-  const [itemPrice, setItemPrice] = useState(0);
+  const [itemPrice, setItemPrice] = useState<number | ''>('');
   const [tempItems, setTempItems] = useState<any[]>([]);
+  const stockPending = tempItems.some(item => item.stockPending === true);
   const [isManualArtworkUploading, setIsManualArtworkUploading] = useState(false);
   const [isManualProductDraftDirty, setIsManualProductDraftDirty] = useState(false);
   const hasCustomManualItems = tempItems.some((item) => item.mode === 'custom');
-  const hasCatalogManualItems = tempItems.some((item) => item.mode !== 'custom');
-  const orderCostCatalog = useOrderCostCatalog(isManualModalOpen);
+    const orderCostCatalog = useOrderCostCatalog(isManualModalOpen);
   const costedManualItems = useMemo(() => calculateCustomOrderCosts(tempItems, orderCostCatalog.catalog, orderCostCatalog.version).map((item: any) => item.mode === 'custom' ? item : {
     ...item, ...catalogCostSnapshot(item.product.costPrice ?? item.product.cost, Number(item.quantity), item.mode === 'assembled' && item.stamps?.length
       ? { coverage: 'partial', pendingComponents: [...(item.product.costCalculation?.pendingComponents || []), 'Conferir custo das estampas e aplicação do produto montado'] }
@@ -488,7 +492,7 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
   const [paymentMethodForm, setPaymentMethodForm] = useState('PIX');
   const [manualOrderStatus, setManualOrderStatus] = useState<ManualOrderOperationalStage>('received');
   const [manualOrderPaid, setManualOrderPaid] = useState(false);
-  const [manualOrderPaidAmount, setManualOrderPaidAmount] = useState(0);
+  const [manualOrderPaidAmount, setManualOrderPaidAmount] = useState<number | ''>('');
   const [manualInstallmentCount, setManualInstallmentCount] = useState(1);
   const [manualFirstDueDate, setManualFirstDueDate] = useState(new Date().toISOString().split('T')[0]);
   const [manualOrderObs, setManualOrderObs] = useState('');
@@ -698,7 +702,7 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
     return p.name && p.name.trim() !== '' && !isTest;
   });
   const isPlainManualProduct = (product: any) => product.productFinish === 'plain' || /\b(lisa|liso|base|sem estampa)\b/i.test(`${product.name || ''} ${(product.tags || []).join(' ')}`);
-  const readyManualProducts = currentProducts.filter(product => !isPlainManualProduct(product) && !['draft', 'archived', 'inactive'].includes(product.status))
+  const readyManualProducts = currentProducts.filter(product => !isPlainManualProduct(product))
     .flatMap(product => {
       const models = product.modelSeparationRequired && !product.garmentModelId && garmentFamily(product)
         ? currentProducts.filter(base => isPlainManualProduct(base) && base.garmentModelId && compatibleGarmentSource(product, base) && !['archived','inactive'].includes(base.status)) : [];
@@ -1759,7 +1763,19 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
     }
   };
 
-  const handleSaveManualOrder = async (e: React.FormEvent) => {
+  const issueOrderLink = async (orderId: string, savedOrder?: any) => {
+    const response = await authenticatedFetch(`/api/admin/orders/${encodeURIComponent(orderId)}/payment-link`, { method: 'POST' });
+    const result = await parseApiJson<any>(response);
+    if (!response.ok || !result.url) throw new Error(result.message || 'Não foi possível gerar o link do pedido.');
+    const order = savedOrder || orders.find(candidate => candidate.id === orderId);
+    if (!order) throw new Error('Link gerado. Atualize os pedidos para preparar a mensagem ao cliente.');
+    const message = formatManualPaymentRequest({ ...order, id: orderId }, result.url);
+    setGeneratedOrderLink({ orderId, url: result.url, phone: String(order.customerPhone || order.customerPhone2 || ''), email: String(order.customerEmail || ''), ...message });
+    window.setTimeout(() => document.getElementById('generated-payment-message')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+    return result.url as string;
+  };
+
+  const handleSaveManualOrder = async (e: React.SyntheticEvent, generateLink = false) => {
     e.preventDefault();
     if (isManualArtworkUploading) {
       toast.error('Aguarde o envio das imagens antes de salvar.');
@@ -1794,7 +1810,7 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
       return;
     }
 
-    if (movesManualStock) {
+    if (movesManualStock && !stockPending) {
       if (inventoryLoading || inventoryError) {
         toast.error(inventoryError || 'Aguarde a confirmação do estoque antes de salvar.');
         return;
@@ -1843,12 +1859,14 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
           ...(isCustomProduct ? { customProduct: true, customDetails: item.customDetails } : {}),
           customization: { prints: stamps.map((stamp: any) => ({
             stampId: stamp.id,
+            ...(isCustomProduct ? { quantityPerPiece: stamp.quantityPerPiece || 1 } : {}),
             ...(stamp.stockPrintSize || stamp.printSize ? { printSize: stamp.stockPrintSize || stamp.printSize } : {}),
             ...(isCustomProduct ? { stamp: stamp.name, color: stamp.color, location: stamp.location, artSize: stamp.artSize, notes: stamp.notes, source: stamp.source } : {})
           })) },
           printConfigs: stamps.map((stamp: any, index: number) => ({
             stampId: stamp.id,
             stamp: stamp.name || stamp.code || 'Estampa',
+            ...(isCustomProduct ? { quantityPerPiece: stamp.quantityPerPiece || 1 } : {}),
             ...(isCustomProduct && stamp.code ? { code: stamp.code } : {}),
             ...(stamp.printSize ? { printSize: stamp.printSize } : {}),
             image: stampImage(stamp),
@@ -1875,9 +1893,13 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
         totalSum,
         manualOrderStatus,
         manualOrderPaid,
-        manualOrderPaidAmount
+        Number(manualOrderPaidAmount)
       );
       const initBalanceDue = Math.max(0, totalSum - initAmountPaid);
+      if (generateLink && (isHistorical || manualOrderKind === 'gift' || totalSum <= 0 || initAmountPaid > 0 || manualOrderStatus === 'cancelled')) {
+        toast.error('O link de Pix exige pedido atual, valor positivo e nenhum pagamento anterior. Salve sem link para registrar outros casos.');
+        return;
+      }
       const canonicalPaymentStatus = manualOrderStatus === 'cancelled'
         ? 'cancelled'
         : (initBalanceDue <= 0 ? 'approved' : (initAmountPaid > 0 ? 'partially_paid' : 'pending'));
@@ -1907,7 +1929,7 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
 
       const customLines = tempItems.filter((item) => item.mode === 'custom');
       const customOrderDetails = buildManualCustomProduction(customLines);
-      const orderStockControl = isHistorical ? (garmentHistory === 'moved' ? 'no_move' : 'move') : stockControl;
+      const orderStockControl = isHistorical ? (garmentHistory === 'moved' ? 'no_move' : 'move') : (stockPending ? 'no_move' : stockControl);
       if (initAmountPaid > 0 && initialPaymentDate && (!validFinancialDay(initialPaymentDate) || initialPaymentDate > today)) {
         toast.error('Informe uma data de recebimento válida até hoje.');
         return;
@@ -1966,13 +1988,16 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
         observations: manualOrderObs,
         deliveryDate: manualOrderDeliveryDate,
         isManual: true,
+        paymentLinkRequested: generateLink,
         isGift: manualOrderKind === 'gift',
         orderKind: manualOrderKind,
         shippingMethod: isRetirada ? 'Retirada' : manualShippingMethod,
         shippingMethodName: isRetirada ? 'Retirada na Loja' : manualShippingMethodName,
         shippingServiceId: isRetirada ? 0 : manualShippingServiceId,
         printSupplyMode: 'on_demand',
-        stockControl: orderStockControl, // Produtos personalizados não têm SKU de camisa; as estampas do catálogo continuam baixando por código e medida.
+        stockControl: orderStockControl,
+        stockFulfillment: stockPending ? 'pending_replenishment' : 'normal',
+        stockPendingItems: stockPending ? tempItems.filter(item => item.stockPending).map(item => ({ productId: item.product.id, color: item.color, size: item.size, quantity: item.quantity })) : [],
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()
       };
@@ -1989,7 +2014,7 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
         }
 
         // Disparar WhatsApp + e-mail pelo fluxo centralizado quando estiver aguardando pagamento.
-        if ((!isHistorical || notifyHistoricalCustomer) && initBalanceDue > 0 && manualOrderStatus !== 'cancelled' && (custPhone.trim() || custEmail.trim())) {
+        if (!generateLink && (!isHistorical || notifyHistoricalCustomer) && initBalanceDue > 0 && manualOrderStatus !== 'cancelled' && (custPhone.trim() || custEmail.trim())) {
           authenticatedFetch('/api/automation/stage-notification', {
             method: 'POST',
             headers: {
@@ -2073,6 +2098,10 @@ Total: R$ ${totalSum.toFixed(2)}`;
       );
 
       if (initialPaymentSaved) toast.success(`Pedido #${orderId} registrado com sucesso!`);
+      if (generateLink) {
+        try { await issueOrderLink(orderId, orderPayload); }
+        catch (error: any) { toast.error(`Pedido salvo. ${error.message || 'Abra o pedido para gerar o link novamente.'}`); }
+      }
       
       // Clear Form state
       setCustName('');
@@ -2106,7 +2135,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
       setManualOrderStatus('received');
       setManualOrderKind('sale');
       setManualOrderPaid(false);
-      setManualOrderPaidAmount(0);
+      setManualOrderPaidAmount('');
       setManualInstallmentCount(1);
       setManualFirstDueDate(new Date().toISOString().split('T')[0]);
       setStockControl('move');
@@ -2140,7 +2169,9 @@ Total: R$ ${totalSum.toFixed(2)}`;
       String(order.customerName || '').toLowerCase().includes(searchLower) ||
       String(order.customerEmail || '').toLowerCase().includes(searchLower);
     
-    const matchesStatus = matchesAdminStatusFilter(order, statusFilter);
+    const matchesStatus = statusFilter === 'stock_pending'
+      ? order.stockFulfillment === 'pending_replenishment' && !isAdminOrderCancelled(order)
+      : matchesAdminStatusFilter(order, statusFilter);
 
     let matchesStock = true;
     if (stockFilter === 'moved') {
@@ -2289,7 +2320,6 @@ Total: R$ ${totalSum.toFixed(2)}`;
               </div>
 
               <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => setShowQuickLinkBuilder(open => !open)} className="bg-white text-black border border-[#eab308] px-4 py-2 text-[10px] font-black uppercase">{showQuickLinkBuilder ? 'Fechar link' : 'Gerar link rápido'}</button>
                 <button
                   onClick={openOrderMaintenance}
                   className="bg-white text-black border border-black/15 hover:border-[#eab308] transition-all px-4 py-2 text-[9px] font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
@@ -2312,8 +2342,18 @@ Total: R$ ${totalSum.toFixed(2)}`;
             </div>
           </div>
 
-          {showQuickLinkBuilder && <React.Suspense fallback={<p className="p-4 text-sm">Preparando produtos do catálogo…</p>}><AdminCheckoutLinkBuilder /></React.Suspense>}
 
+          {generatedOrderLink && <section id="generated-payment-message" role="status" className="mb-4 space-y-3 border border-amber-400 bg-amber-50 p-4 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2"><div><strong>Pedido #{generatedOrderLink.orderId} · mensagem de pagamento</strong><p className="text-xs text-gray-600">Confira a mensagem e escolha o canal. A mensagem só é enviada depois de confirmar no WhatsApp ou no seu aplicativo de e-mail.</p></div><button type="button" onClick={() => setGeneratedOrderLink(null)} className="border px-3 py-2">Fechar</button></div>
+            <textarea readOnly value={generatedOrderLink.whatsappText} aria-label="Mensagem com pedido e link de pagamento" rows={12} className="w-full border bg-white p-3 text-xs leading-relaxed" onFocus={event => event.currentTarget.select()} />
+            <div className="flex flex-wrap gap-2">
+              {generatedOrderLink.phone && <button type="button" onClick={() => { try { window.open(manualWhatsAppUrl(generatedOrderLink.phone, generatedOrderLink.whatsappText), '_blank', 'noopener,noreferrer'); } catch (error: any) { toast.error(error.message); } }} className="bg-[#075e54] px-4 py-2 font-bold text-white">Abrir WhatsApp · {generatedOrderLink.phone}</button>}
+              {generatedOrderLink.email && <a href={`mailto:${encodeURIComponent(generatedOrderLink.email)}?subject=${encodeURIComponent(generatedOrderLink.subject)}&body=${encodeURIComponent(generatedOrderLink.emailBody)}`} className="bg-black px-4 py-2 font-bold text-white">Preparar e-mail · {generatedOrderLink.email}</a>}
+              <button type="button" onClick={() => void navigator.clipboard.writeText(generatedOrderLink.whatsappText).then(() => toast.success('Mensagem copiada.'))} className="border px-4 py-2 font-bold">Copiar mensagem</button>
+              <button type="button" onClick={() => void navigator.clipboard.writeText(generatedOrderLink.url).then(() => toast.success('Link copiado.'))} className="border px-4 py-2 font-bold">Copiar link</button>
+            </div>
+            {!generatedOrderLink.phone && !generatedOrderLink.email && <p className="text-xs text-amber-900">Cadastre um contato no pedido ou copie a mensagem para enviar por outro canal.</p>}
+          </section>}
           <AnimatePresence>
             {isOrderMaintenanceOpen && (
               <motion.div
@@ -2423,7 +2463,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
             <>
               {/* INDICATOR CARDS (KPIs) - ESTAMPAS STANDARD PATTERN */}
           <div className="max-w-7xl mx-auto px-2 md:px-4 -translate-y-3 relative z-20">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
               <div 
                 onClick={() => setStatusFilter('all')}
                 className="bg-white border border-black/10 p-3 shadow-sm hover:shadow transition-shadow flex items-center justify-between cursor-pointer"
@@ -2470,6 +2510,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
                 </div>
                 <span className="text-[8px] text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded-sm font-black font-sans uppercase">Produção</span>
               </div>
+              <button type="button" onClick={() => { setOrderListView('all'); setStatusFilter(statusFilter === 'stock_pending' ? 'all' : 'stock_pending'); }} className="bg-white border border-amber-300 p-3 flex items-center justify-between text-left"><div><span className="text-[8px] font-black uppercase tracking-widest text-amber-700 block">Reposição pendente</span><span className="mt-0.5 block text-xl font-black">{orders.filter(order => order.stockFulfillment === 'pending_replenishment' && !isAdminOrderCancelled(order)).length}</span></div><span className="text-[8px] bg-amber-50 px-2 py-1 font-bold">Pedidos sem saldo</span></button>
             </div>
           </div>
 
@@ -2653,7 +2694,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
                             🛒 SITE
                           </span>
                         )}
-                        {order.stockControl === 'no_move' ? (
+                        {order.stockFulfillment === 'pending_replenishment' ? <span className="px-1.5 py-0.5 text-[9px] font-black bg-amber-100 text-amber-900">PENDENTE DE REPOSIÇÃO</span> : order.stockControl === 'no_move' ? (
                           <span className="px-1.5 py-0.5 text-[7.5px] font-black bg-gray-100 text-gray-500 border border-gray-200 uppercase tracking-wider">
                             🔘 SEM BAIXA
                           </span>
@@ -2768,7 +2809,8 @@ Total: R$ ${totalSum.toFixed(2)}`;
                               💰 Financeiro
                             </button>
 
-                            {/* Production Status Select */}
+                            {order.isManual && Number(order.total) > 0 && !isAdminOrderPaid(order) && Number(order.amountPaid || 0) === 0 && !isAdminOrderCancelled(order) && <button type="button" onClick={event => { event.stopPropagation(); void issueOrderLink(order.id).catch(error => toast.error(error.message)); }} className="border border-black/20 px-2 py-1 text-[9px] font-bold">Gerar link de pagamento</button>}
+                             {/* Production Status Select */}
                             <select
                               onClick={(e) => e.stopPropagation()}
                               value={getAdminLifecycleStatus(order)}
@@ -3655,7 +3697,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
         </React.Suspense>
       ) : activeTab === 'gifts' ? (
         <React.Suspense fallback={<p role="status" className="p-8 text-center">Carregando controle de brindes...</p>}>
-          <AdminGifts orders={orders} products={dynamicProducts} loading={!ordersLoaded} error={ordersError} onNewGift={() => { setManualOrderKind('gift'); setManualOrderDiscount(''); setManualOrderShipping(''); setManualOrderPaid(false); setManualOrderPaidAmount(0); setIsManualModalOpen(true); }} />
+          <AdminGifts orders={orders} products={dynamicProducts} loading={!ordersLoaded} error={ordersError} onNewGift={() => { setManualOrderKind('gift'); setManualOrderDiscount(''); setManualOrderShipping(''); setManualOrderPaid(false); setManualOrderPaidAmount(''); setIsManualModalOpen(true); }} />
         </React.Suspense>
       ) : activeTab === 'loyalty' ? (
         <React.Suspense fallback={<div className="p-12 text-center text-sm font-bold uppercase tracking-widest text-black/50 animate-pulse">Carregando Programa de Fidelidade...</div>}>
@@ -4036,9 +4078,8 @@ Total: R$ ${totalSum.toFixed(2)}`;
                   </p>
                   <div className="mt-3 inline-flex border border-black/10 bg-gray-50 p-1 text-[9px] font-black uppercase tracking-wider">
                     <button type="button" onClick={() => setManualOrderKind('sale')} className={`px-3 py-2 ${manualOrderKind === 'sale' ? 'bg-black text-[#eab308]' : 'text-gray-500'}`}>Pedido</button>
-                    <button type="button" onClick={() => { setManualOrderKind('gift'); setManualOrderDiscount(''); setManualOrderShipping(''); setManualOrderPaid(false); setManualOrderPaidAmount(0); }} className={`px-3 py-2 ${manualOrderKind === 'gift' ? 'bg-[#eab308] text-black' : 'text-gray-500'}`}>🎁 Brinde</button>
+                    <button type="button" onClick={() => { setManualOrderKind('gift'); setManualOrderDiscount(''); setManualOrderShipping(''); setManualOrderPaid(false); setManualOrderPaidAmount(''); }} className={`px-3 py-2 ${manualOrderKind === 'gift' ? 'bg-[#eab308] text-black' : 'text-gray-500'}`}>🎁 Brinde</button>
                   </div>
-                  {manualOrderKind === 'sale' && <button type="button" aria-expanded={manualAdvanced} onClick={() => setManualAdvanced(value => !value)} className="ml-3 mt-3 min-h-10 border border-black/20 px-3 text-xs font-bold">{manualAdvanced ? 'Mostrar só o essencial' : 'Mostrar opções avançadas'}</button>}
                 </div>
                 <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
                 <button type="button" aria-pressed={manualShowAmounts} onClick={() => setManualShowAmounts(value => !value)} className="min-h-11 rounded-lg border border-black/15 px-3 text-xs font-bold">{manualShowAmounts ? 'Ocultar valores' : 'Mostrar valores'}</button>
@@ -4056,6 +4097,27 @@ Total: R$ ${totalSum.toFixed(2)}`;
                   {/* DADOS DO CLIENTE */}
                   <div className="space-y-4">
                     <h3 className="text-xs font-black uppercase tracking-wider text-[#eab308] border-b border-black/5 pb-1">👤 {manualOrderKind === 'gift' ? 'Dados do Destinatário' : 'Dados do Cliente'}</h3>
+                    <label className="block text-sm font-bold">Cliente já cadastrado
+                      <select value="" onChange={event => {
+                        const existing = orders.find(order => order.id === event.target.value);
+                        if (!existing) return;
+                        setCustName(existing.customerName || '');
+                        setCustPhone(existing.customerPhone || '');
+                        setCustPhone2(existing.customerPhone2 || '');
+                        setCustEmail(existing.customerEmail || '');
+                        setCustCep(existing.cep || '');
+                        setCustAddress(existing.address || '');
+                        setCustNumber(existing.number || '');
+                        setCustComplement(existing.complement || '');
+                        setCustNeighborhood(existing.neighborhood || '');
+                        setCustCity(existing.city || '');
+                        setCustState(existing.state || '');
+                        setIsRetirada(existing.shippingMethod === 'Retirada');
+                      }} className="mt-1 min-h-11 w-full border border-black/20 bg-white px-3 text-sm">
+                        <option value="">Buscar nos pedidos anteriores…</option>
+                        {orders.filter(order => order.customerName).filter((order, index, list) => list.findIndex(candidate => (candidate.customerPhone || candidate.customerEmail || candidate.customerName) === (order.customerPhone || order.customerEmail || order.customerName)) === index).sort((a,b) => String(a.customerName).localeCompare(String(b.customerName))).map(order => <option key={order.id} value={order.id}>{order.customerName} · {order.customerPhone || order.customerEmail || order.id}</option>)}
+                      </select>
+                    </label>
                     
                     <div className="flex flex-col gap-1">
                       <label className="text-[9px] font-black uppercase tracking-wider">Nome Completo *</label>
@@ -4082,7 +4144,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
                         {knownCustomer && <button type="button" onClick={useKnownCustomer} className="min-h-11 border border-[#eab308] bg-amber-50 px-3 text-left text-xs font-bold">Usar dados do cliente {knownCustomer.customerName}</button>}
                       </div>
 
-                      <div className={`flex flex-col gap-1 ${manualAdvanced ? '' : 'hidden'}`}>
+                      <div className="flex flex-col gap-1">
                         <label className="text-[9px] font-black uppercase tracking-wider">Telefone 2 / Contato 2 (Opcional)</label>
                         <input 
                           type="text" 
@@ -4293,9 +4355,9 @@ Total: R$ ${totalSum.toFixed(2)}`;
                     {/* Adicionar Produto individual */}
                     <div className="bg-gray-50 border border-black/10 p-4 space-y-3">
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="group" aria-label="Tipo de produto do pedido">
-                        <button type="button" disabled={hasCustomManualItems} onClick={() => { setManualProductMode('ready'); setSelectedProduct(null); updateSelectedManualStamps([]); }} className={cn('min-h-14 border px-3 py-2 text-left text-[10px] font-black uppercase disabled:cursor-not-allowed disabled:opacity-40', manualProductMode === 'ready' ? 'border-black bg-black text-[#eab308]' : 'border-black/15 bg-white text-gray-600')}><span className="block text-xs">1. Produto pronto</span><span className="mt-1 block text-[8px] font-medium normal-case opacity-75">Item já cadastrado no catálogo</span></button>
-                        <button type="button" disabled={hasCustomManualItems} onClick={() => { setManualProductMode('assembled'); setSelectedProduct(null); updateSelectedManualStamps([]); }} className={cn('min-h-14 border px-3 py-2 text-left text-[10px] font-black uppercase disabled:cursor-not-allowed disabled:opacity-40', manualProductMode === 'assembled' ? 'border-black bg-black text-[#eab308]' : 'border-black/15 bg-white text-gray-600')}><span className="block text-xs">2. Produto montado</span><span className="mt-1 block text-[8px] font-medium normal-case opacity-75">Peça base + estampas do catálogo</span></button>
-                        <button type="button" disabled={hasCatalogManualItems} onClick={() => { setManualProductMode('custom'); setSelectedProduct(null); updateSelectedManualStamps([]); setStockControl('move'); }} className={cn('min-h-14 border px-3 py-2 text-left text-[10px] font-black uppercase disabled:cursor-not-allowed disabled:opacity-40', manualProductMode === 'custom' ? 'border-black bg-black text-[#eab308]' : 'border-black/15 bg-white text-gray-600')}><span className="block text-xs">3. Personalizados</span><span className="mt-1 block text-[8px] font-medium normal-case opacity-75">Descreva a peça, tamanhos e, se houver, as artes</span></button>
+                        <button type="button" onClick={() => { setManualProductMode('ready'); setSelectedProduct(null); updateSelectedManualStamps([]); }} className={cn('min-h-14 border px-3 py-2 text-left text-[10px] font-black uppercase disabled:cursor-not-allowed disabled:opacity-40', manualProductMode === 'ready' ? 'border-black bg-black text-[#eab308]' : 'border-black/15 bg-white text-gray-600')}><span className="block text-xs">1. Produto pronto</span><span className="mt-1 block text-[8px] font-medium normal-case opacity-75">Item já cadastrado no catálogo</span></button>
+                        <button type="button" onClick={() => { setManualProductMode('assembled'); setSelectedProduct(null); updateSelectedManualStamps([]); }} className={cn('min-h-14 border px-3 py-2 text-left text-[10px] font-black uppercase disabled:cursor-not-allowed disabled:opacity-40', manualProductMode === 'assembled' ? 'border-black bg-black text-[#eab308]' : 'border-black/15 bg-white text-gray-600')}><span className="block text-xs">2. Produto montado</span><span className="mt-1 block text-[8px] font-medium normal-case opacity-75">Peça base + estampas do catálogo</span></button>
+                        <button type="button" onClick={() => { setManualProductMode('custom'); setSelectedProduct(null); updateSelectedManualStamps([]); setStockControl('move'); }} className={cn('min-h-14 border px-3 py-2 text-left text-[10px] font-black uppercase disabled:cursor-not-allowed disabled:opacity-40', manualProductMode === 'custom' ? 'border-black bg-black text-[#eab308]' : 'border-black/15 bg-white text-gray-600')}><span className="block text-xs">3. Personalizados</span><span className="mt-1 block text-[8px] font-medium normal-case opacity-75">Descreva a peça, tamanhos e, se houver, as artes</span></button>
                       </div>
                       {manualProductMode === 'custom' ? (
                         <><ManualCustomProductForm
@@ -4311,8 +4373,8 @@ Total: R$ ${totalSum.toFixed(2)}`;
                           onUploadStateChange={setIsManualArtworkUploading}
                           onDraftStateChange={setIsManualProductDraftDirty}
                           onAdd={(items) => {
-                            setTempItems((current) => [...current, ...items]);
-                            setStockControl('move');
+                            setTempItems((current) => [...current, ...items.map(item => ({ ...item, stockPending: true }))]);
+                            setStockControl('no_move');
                             toast.success('Produto adicionado. Você pode incluir outra peça, cor ou tamanho.');
                           }}
                         />{hasCustomManualItems && <p className="text-[10px] font-bold text-gray-600">Produtos já adicionados ao carrinho: {tempItems.filter((item) => item.mode === 'custom').length} linha(s). Preencha e adicione outra peça se precisar.</p>}</>
@@ -4320,7 +4382,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
                         <>
                       <ManualProductPicker key={manualProductMode} label={manualProductMode === 'ready' ? 'Produto pronto do catálogo' : 'Peça base do estoque'} products={manualProductMode === 'ready' ? readyManualProducts : assembledManualProducts} selected={selectedProduct} formatPrice={formatManualMoney} onSelect={found => {
                         setSelectedProduct(found);
-                        setItemPrice(getEffectivePrice(found));
+                        setItemPrice(getEffectivePrice(found) || '');
                         const firstCol = found.colors?.[0];
                         const firstColor = firstCol && typeof firstCol === 'object' ? firstCol.name || '' : firstCol || '';
                         const availableChoice = (found.colors?.length ? found.colors : ['PADRÃO']).flatMap((color: any) => (found.sizes || []).map((size: string) => ({ color: typeof color === 'string' ? color : color.name, size }))).find((choice: any) => getManualVariantStock(found, choice.color, choice.size) > 0);
@@ -4384,7 +4446,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
                               <input 
                                 type="number" 
                                 value={itemPrice}
-                                onChange={e => setItemPrice(Number(e.target.value) || 0)}
+                                onChange={e => setItemPrice(e.target.value === '' ? '' : Number(e.target.value))}
                                 className="py-2 px-3 border border-black/10 text-xs font-bold font-mono"
                               />
                             </div>}
@@ -4417,8 +4479,8 @@ Total: R$ ${totalSum.toFixed(2)}`;
                                   return;
                                 }
                                 const stockVal = getSelectedVariantStock();
-                                if (movesManualStock && (inventoryLoading || inventoryError || stockVal < itemQty)) {
-                                  toast.error(inventoryError || (inventoryLoading ? 'Aguarde a confirmação do estoque.' : `Este modelo tem ${stockVal} un. disponíveis em ${selectedColor} / ${selectedSize}, considerando os itens deste pedido.`));
+                                if (movesManualStock && (inventoryLoading || inventoryError)) {
+                                  toast.error(inventoryError || 'Aguarde a confirmação do estoque.');
                                   return;
                                 }
 
@@ -4448,11 +4510,12 @@ Total: R$ ${totalSum.toFixed(2)}`;
                                 const stampNames = selectedStamps.map((stamp: any) => stamp.name || stamp.code).filter(Boolean);
                                 const newItem = {
                                   id: selectedProduct.id,
+                                  stockPending: stockVal < itemQty,
                                   slug: selectedProduct.slug || selectedProduct.id,
                                   color: selectedColor || 'PADRÃO',
                                   size: selectedSize,
                                   quantity: itemQty,
-                                  price: manualOrderKind === 'gift' ? 0 : (itemPrice > 0 ? itemPrice : getEffectivePrice(selectedProduct)),
+                                  price: manualOrderKind === 'gift' ? 0 : (Number(itemPrice) > 0 ? Number(itemPrice) : getEffectivePrice(selectedProduct)),
                                   product: selectedProduct,
                                   mode: manualProductMode,
                                   stamps: selectedStamps,
@@ -4460,7 +4523,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
                                 };
 
                                 setTempItems([...tempItems, newItem]);
-                                toast.success("Artigo adicionado!");
+                                toast.success(stockVal < itemQty ? 'Item incluído como pendente de reposição. O pedido ficará sem baixa automática até a conferência.' : 'Artigo adicionado!');
                                 
                                 setSelectedProduct(null);
                                 setSelectedColor('');
@@ -4564,14 +4627,14 @@ Total: R$ ${totalSum.toFixed(2)}`;
                 </div>
 
                 {/* ORIGEM / METODO PAGAMENTO / STATUS */}
-                {(manualAdvanced || hasCustomManualItems) && <OrderCostSummary items={costedManualItems} formatAmount={formatManualMoney} showSources={manualShowAmounts} />}
+                <OrderCostSummary items={costedManualItems} formatAmount={formatManualMoney} showSources={manualShowAmounts} />
                 {hasCustomManualItems && <button type="button" onClick={() => void orderCostCatalog.refresh()} disabled={orderCostCatalog.loading} className="min-h-11 border border-black/15 px-3 text-xs font-bold">{orderCostCatalog.loading ? 'Atualizando custos...' : 'Atualizar base de custos e conferir resumo'}</button>}
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4 bg-gray-50 border border-black/5 p-4 text-xs font-black uppercase tracking-wider">
                   <ManualChoiceWithOther label="Canal de Origem" value={orderOrigin} onChange={setOrderOrigin} options={['WhatsApp', 'Instagram', 'Facebook', 'Loja Física', 'Indicação', 'Venda Direta', 'Marketplace']} required />
 
                   {manualOrderKind === 'sale' && <ManualChoiceWithOther label="Forma de Pagamento" value={paymentMethodForm} onChange={setPaymentMethodForm} options={['PIX', 'Cartão de Crédito', 'Dinheiro', 'Boleto', 'Transferência']} required />}
 
-                  <div className={`flex flex-col gap-1.5 ${manualAdvanced ? '' : 'hidden'}`}>
+                  <div className="flex flex-col gap-1.5">
                     <label className="text-[8px] font-black text-gray-400">Etapa operacional do pedido</label>
                     <select 
                       value={manualOrderStatus} 
@@ -4580,7 +4643,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
                         setManualOrderStatus(nextStage);
                         if (nextStage === 'cancelled') {
                           setManualOrderPaid(false);
-                          setManualOrderPaidAmount(0);
+                          setManualOrderPaidAmount('');
                         }
                       }}
                       className="py-2 px-3 bg-white border border-black/10 text-[11px] font-bold cursor-pointer"
@@ -4593,10 +4656,10 @@ Total: R$ ${totalSum.toFixed(2)}`;
                     </select>
                   </div>
 
-                  <p className="self-end text-[10px] text-gray-500">{manualAdvanced ? 'Ao movimentar estoque, o saldo é conferido por modelo, cor e tamanho.' : 'Padrão: pedido recebido, pagamento pendente e estoque reservado após conferência.'}</p>
+                  <p className="self-end text-[10px] text-gray-500">Ao movimentar estoque, o saldo é conferido por modelo, cor e tamanho.</p>
                 </div>
 
-                {manualOrderKind === 'sale' && manualAdvanced && <div className="border border-black/10 bg-white p-4 space-y-3">
+                {manualOrderKind === 'sale' && <div className="border border-black/10 bg-white p-4 space-y-3">
                   <label className="flex items-center gap-2 text-sm font-bold">
                     <input type="checkbox" checked={historicalSale} onChange={event => setHistoricalSale(event.target.checked)} />
                     Registrar venda antiga
@@ -4624,12 +4687,12 @@ Total: R$ ${totalSum.toFixed(2)}`;
                     </label>
                   </>}
                 </div>}
-                {manualOrderKind === 'sale' && manualAdvanced && <div className="border border-emerald-200 bg-emerald-50/60 p-4 space-y-4">
+                {manualOrderKind === 'sale' && <div className="border border-emerald-200 bg-emerald-50/60 p-4 space-y-4">
                   <div>
                     <h4 className="text-[10px] font-black uppercase tracking-widest text-emerald-800">Controle financeiro independente</h4>
                     <p className="mt-1 text-[9px] text-emerald-900/70">O pedido pode ser entregue com saldo pendente. O caixa usa as datas dos recebimentos.</p>
                   </div>
-                  {(manualOrderPaid || manualOrderPaidAmount > 0) && <label className="grid max-w-xs gap-1 text-xs font-bold">
+                  {(manualOrderPaid || Number(manualOrderPaidAmount) > 0) && <label className="grid max-w-xs gap-1 text-xs font-bold">
                     Data do recebimento {historicalSale ? '' : '(hoje se deixada em branco)'}
                     <input type="date" required={historicalSale} max={financialDateKey(new Date()) || undefined} value={initialPaymentDate} onChange={event => setInitialPaymentDate(event.target.value)} className="min-h-11 border px-2" />
                     <span className="text-xs font-normal">Para pagamentos em dias diferentes, registre uma baixa por data no financeiro do pedido.</span>
@@ -4642,7 +4705,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
                         disabled={manualOrderStatus === 'cancelled'}
                         onChange={(event) => {
                           setManualOrderPaid(event.target.checked);
-                          if (event.target.checked) setManualOrderPaidAmount(0);
+                          if (event.target.checked) setManualOrderPaidAmount('');
                         }}
                         className="accent-emerald-600 disabled:opacity-40"
                       />
@@ -4656,7 +4719,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
                         step="0.01"
                         disabled={manualOrderPaid || manualOrderStatus === 'cancelled'}
                         value={manualOrderPaidAmount}
-                        onChange={(event) => setManualOrderPaidAmount(Math.max(0, Number(event.target.value) || 0))}
+                        onChange={(event) => setManualOrderPaidAmount(event.target.value === '' ? '' : Math.max(0, Number(event.target.value)))}
                         className="border border-black/10 bg-white px-3 py-2.5 text-xs font-bold font-mono disabled:bg-gray-100"
                       />
                     </div>
@@ -4683,50 +4746,9 @@ Total: R$ ${totalSum.toFixed(2)}`;
                   </div>
                 </div>}
 
-                {/* CONTROLE DE ESTOQUE */}
-                {manualAdvanced && !(manualOrderKind === 'sale' && historicalSale) && <div className="bg-gray-100 p-5 border border-black/10">
-                  <h4 className="text-[10px] font-black uppercase text-black tracking-widest mb-3 flex items-center gap-1.5">
-                    ⚙️ CONTROLE DE ESTOQUE DESTE PEDIDO *
-                  </h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <label className="flex items-start gap-3 p-3 bg-white border border-black/5 hover:border-[#eab308] cursor-pointer transition-colors relative">
-                      <input 
-                        type="radio" 
-                        name="stockControlRadio"
-                        value="move"
-                        checked={stockControl === 'move'}
-                        onChange={() => setStockControl('move')}
-                        className="accent-[#eab308] mt-1 h-4 w-4 text-[#eab308]"
-                      />
-                      <div className="flex-1">
-                        <span className="text-xs font-black uppercase block text-black">🔘 Movimentar Estoque</span>
-                        <p className="text-[9px] text-gray-400 font-bold uppercase mt-1 leading-normal">
-                          Reserva as peças prontas ou as camisas lisas compartilhadas. A camisa lisa é consumida ao entrar na estamparia; a estampa é encomendada após a venda.
-                        </p>
-                      </div>
-                    </label>
+                {stockPending && <div role="status" className="border border-amber-400 bg-amber-50 p-4 text-sm text-amber-950"><strong>Peça sem saldo disponível</strong><p>O pedido será registrado como pendente de reposição, sem baixa automática do estoque. Confira a peça e faça a movimentação quando ela estiver disponível.</p></div>}
 
-                    <label className="flex items-start gap-3 p-3 bg-white border border-black/5 hover:border-black cursor-pointer transition-colors relative">
-                      <input 
-                        type="radio" 
-                        name="stockControlRadio"
-                        value="no_move"
-                        checked={stockControl === 'no_move'}
-                        onChange={() => setStockControl('no_move')}
-                        className="accent-black mt-1 h-4 w-4"
-                      />
-                      <div className="flex-1">
-                        <span className="text-xs font-black uppercase block text-black">🔘 Não Movimentar Estoque</span>
-                        <p className="text-[9px] text-gray-400 font-bold uppercase mt-1 leading-normal">
-                          Cria o pedido sem alterar o estoque ou o inventário. Ideal para faturamento puro, retroativo ou prestação de serviços.
-                        </p>
-                      </div>
-                    </label>
-                  </div>
-
-                </div>}
-
-                {manualAdvanced && <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
                   <div className="flex flex-col gap-1 md:col-span-8">
                     <label className="text-[9px] font-black uppercase text-gray-400 tracking-wider">Observações do Pedido</label>
                     <textarea 
@@ -4747,7 +4769,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
                       className="py-2 px-3 border border-black/10 text-xs focus:outline-none focus:border-black rounded-none w-full bg-white font-medium"
                     />
                   </div>
-                </div>}
+                </div>
 
                 <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-3 border-t border-black/10 pt-4 w-full">
                   <button 
@@ -4757,6 +4779,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
                   >
                     Cancelar
                   </button>
+                  <button type="button" onClick={event => void handleSaveManualOrder(event, true)} disabled={savingManualOrder || isManualArtworkUploading} className="px-6 py-3 bg-[#eab308] text-black uppercase text-[11px] font-black">Gerar link de pagamento</button>
                   <button 
                     type="submit" 
                     disabled={savingManualOrder || isManualArtworkUploading}

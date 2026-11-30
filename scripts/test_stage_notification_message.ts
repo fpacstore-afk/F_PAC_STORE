@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { DEFAULT_STAGE_TEMPLATES } from '../src/constants/notificationTemplates';
+import { DEFAULT_STAGE_TEMPLATES, renderStageTemplate as renderPreviewStageTemplate } from '../src/constants/notificationTemplates';
 import { resolveProductionStageMessage } from '../src/lib/productionStageMessage';
 import { renderStageTemplate as renderServerStageTemplate } from '../server/services/productionNotification.service';
 
@@ -25,6 +25,8 @@ const sentMessage = renderServerStageTemplate(DEFAULT_STAGE_TEMPLATES.received, 
   publicTrackingUrl: secureUrl,
 });
 assert.match(sentMessage, /Item: 15x Camisa polo/);
+assert.equal(renderPreviewStageTemplate(DEFAULT_STAGE_TEMPLATES.received, { ...order, publicTrackingUrl: secureUrl }), sentMessage, 'admin preview and actual send must render the same text');
+assert.equal(renderPreviewStageTemplate('Olá {{nome_cliente}} ✂️', order), 'Olá CLIENTE ✂️', 'Unicode characters must remain intact');
 assert.ok(sentMessage.includes(secureUrl), 'sent notifications must include a one-click secure tracking link');
 assert.match(renderServerStageTemplate('Itens: {{produto}}', order), /Cor: Azul · Tam\.: XG · Estampa: Logo da empresa/, 'custom detailed templates remain supported');
 const legacyLinkMessage = renderServerStageTemplate(

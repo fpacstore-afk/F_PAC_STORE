@@ -143,7 +143,7 @@ function shouldReleaseReservationForPaymentStatus(order: any, canonicalStatus: P
   const terminalWithoutSale = ['rejected', 'cancelled', 'refunded'].includes(canonicalStatus);
   const shippingStatus = getShippingStatus(order);
   const physicalStockAlreadyConsumed = ['shipped', 'in_transit', 'delivered'].includes(shippingStatus);
-  return terminalWithoutSale && !physicalStockAlreadyConsumed;
+  return terminalWithoutSale && !physicalStockAlreadyConsumed && order?.stockControl !== 'no_move';
 }
 
 /**

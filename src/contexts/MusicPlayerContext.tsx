@@ -1,15 +1,12 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { Track, MusicPlayerContextType } from '../types/music';
 import { toast } from 'react-hot-toast';
-import { useLocation } from 'react-router-dom';
 
 const loadRadioService = () => import('../services/radioService');
 
 const MusicPlayerContext = createContext<MusicPlayerContextType | undefined>(undefined);
 
 export function MusicPlayerProvider({ children }: { children: React.ReactNode }) {
-  const { pathname } = useLocation();
-  const isRadioPage = /^\/radio\/?$/.test(pathname);
   const [tracks, setTracks] = useState<Track[]>([]);
   const [tracksLoading, setTracksLoading] = useState(true);
   const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
@@ -183,8 +180,8 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
   }, []);
 
   useEffect(() => {
-    if (isRadioPage) void refreshTracks();
-  }, [isRadioPage, refreshTracks]);
+    void refreshTracks();
+  }, [refreshTracks]);
 
   const playTrack = async (track: Track) => {
     if (!track?.audio || typeof track.audio !== 'string' || !track.audio.trim()) {

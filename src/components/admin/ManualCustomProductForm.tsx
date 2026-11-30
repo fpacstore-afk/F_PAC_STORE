@@ -10,8 +10,13 @@ import { calculateCustomOrderCosts, type OrderCostRecipe } from '../../../shared
 import { money, type Catalog } from '../../../shared/pricingWorkbench';
 import { OrderCostSummary } from './OrderCostSummary';
 
-const PRODUCT_OPTIONS = ['Camiseta tradicional', 'Camiseta oversized', 'Cropped oversized', 'Moletom / casaco', 'Bermuda', 'Boné', 'Touca'];
-const MODEL_OPTIONS = ['Tradicional', 'Oversized', 'Cropped', 'Moletom', 'Cargo'];
+const PRODUCT_OPTIONS = [
+  'Camiseta 30.1 · Tiggas', 'Camiseta Suedine · Tiggas', 'Oversized Suedine · Tiggas',
+  'Boxy Feminina · Tiggas', 'Linho Cargo · Tiggas', 'Camiseta 30.1 · Zimm',
+  'Camiseta Suedine · Zimm', 'Camiseta Oversized 30.1 · Zimm',
+  'Oversized Suedine · Zimm', 'Linha Regata · Zimm',
+];
+const normalizedProduct = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const COLOR_OPTIONS = ['Preto', 'Branco', 'Off White', 'Bege', 'Areia', 'Verde Militar', 'Marrom', 'Azul Marinho'];
 const SIZE_OPTIONS = ['PP', 'P', 'M', 'G', 'GG', 'XG', 'Único'];
 const LOCATION_OPTIONS = ['Frente', 'Costas', 'Peito esquerdo', 'Peito direito', 'Manga esquerda', 'Manga direita', 'Bolso frontal', 'Bolso traseiro'];
@@ -61,7 +66,7 @@ export function ManualCustomProductForm({ stamps, disabled = false, isGift, onAd
   const isUploading = Boolean(uploadingArtworkId || batchProgress);
   const hasUnaddedProduct = Boolean(productName.trim() || model.trim() || garmentColor.trim() || productionNotes.trim()
     || unitPrice.trim() || unitCost.trim() || sizeRows.some((row) => row.size.trim()) || artworks.length);
-  const costProducts = costCatalog.entries.filter(e => e.kind === 'product' && e.active);
+  const costProducts = costCatalog.entries.filter(e => e.kind === 'product' && e.active && PRODUCT_OPTIONS.some(option => normalizedProduct(option) === normalizedProduct([e.name, e.supplier].filter(Boolean).join(' · '))));
   const costExtras = costCatalog.entries.filter(e => e.kind === 'extra' && e.active);
   const printRules = costCatalog.entries.filter(e => e.kind === 'stamp' && e.active);
   const dtfRules = printRules.filter(e => e.method === 'dtf');
@@ -178,6 +183,7 @@ export function ManualCustomProductForm({ stamps, disabled = false, isGift, onAd
       return;
     }
     const enteredArtworks = filterManualCustomArtworkRows(artworks);
+    if (enteredArtworks.some(row => !Number.isInteger(Number(row.quantityPerPiece || 1)) || Number(row.quantityPerPiece || 1) < 1 || Number(row.quantityPerPiece || 1) > 20)) { toast.error('Informe de 1 a 20 aplicações por arte e peça.'); return; }
     if (enteredArtworks.some((row) => {
       if (!row.catalogStampId) return false;
       const stamp = stamps.find((item) => item.id === row.catalogStampId);
@@ -249,28 +255,19 @@ export function ManualCustomProductForm({ stamps, disabled = false, isGift, onAd
             Selecione a variante exata da estampa no catálogo (por exemplo, FP preta ou FP branca). Para uma arte do cliente, anexe a imagem do dispositivo ou importe um link. A arte própria fica guardada no pedido e não reduz o estoque de estampas.
           </div>
 
-          <section className="min-w-0 space-y-3 rounded border border-black/15 bg-gray-50 p-3 text-xs">
-            <h4 className="font-black">Preencher o custo pela peça cadastrada</h4>
-            <label className="flex min-w-0 flex-col gap-1 font-bold">Peça / fornecedor para o custo
-              <select aria-label="Peça / fornecedor para o custo" value={costProductId} onChange={e => {
-                const product = costProducts.find(p => p.id === e.target.value);
-                setCostProductId(e.target.value); setCostLine('');
-                if (product) { setProductName(product.name); if (product.fit) setModel(product.fit); }
-              }} className="min-h-11 w-full min-w-0 border border-black/15 bg-white px-2 text-xs">
-                <option value="">Selecione a referência ou informe um custo manual</option>
-                {costProducts.map(p => <option key={p.id} value={p.id}>{[p.name, p.supplier].filter(Boolean).join(' · ')}</option>)}
-              </select>
-            </label>
-            {costLines.some(Boolean) && <label className="flex flex-col gap-1 font-bold">Linha do fornecedor<select aria-label="Linha do fornecedor" value={costLine} onChange={e => setCostLine(e.target.value)} className="min-h-11 border border-black/15 bg-white px-2"><option value="">Sem linha específica</option>{costLines.filter(Boolean).map(line => <option key={line}>{line}</option>)}</select></label>}
-          </section>
+          <div className="rounded border border-black/15 bg-gray-50 p-3 text-xs">Custo da peça: {costProduct ? [costProduct.name, costProduct.supplier].filter(Boolean).join(' · ') : 'sem referência de custo; informe o custo manual abaixo.'}{costLines.some(Boolean) && <label className="mt-2 flex flex-col gap-1 font-bold">Linha do fornecedor<select aria-label="Linha do fornecedor" value={costLine} onChange={e => setCostLine(e.target.value)} className="min-h-11 border border-black/15 bg-white px-2"><option value="">Sem linha específica</option>{costLines.filter(Boolean).map(line => <option key={line}>{line}</option>)}</select></label>}</div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1 text-[9px] font-black uppercase text-gray-500">
               Empresa / equipe (opcional)
               <input value={companyName} onChange={(event) => setCompanyName(event.target.value)} placeholder="Nome da empresa do cliente" className="border border-black/15 bg-white px-3 py-2.5 text-xs font-bold normal-case text-black" />
             </label>
-            <ManualChoiceWithOther key={`${draftVersion}-product`} label="Produto" value={productName} onChange={setProductName} options={PRODUCT_OPTIONS} required />
-            <ManualChoiceWithOther key={`${draftVersion}-model`} label="Modelo / corte (opcional)" value={model} onChange={setModel} options={MODEL_OPTIONS} />
+            <label className="flex flex-col gap-1 text-sm font-bold">Produto *
+              <select value={productName} onChange={event => { const name = event.target.value; setProductName(name); setCostProductId(costProducts.find(product => normalizedProduct([product.name, product.supplier].filter(Boolean).join(' · ')) === normalizedProduct(name))?.id || ''); setCostLine(''); }} className="min-h-11 border border-black/15 bg-white px-3">
+                <option value="">Escolha a peça</option>
+                {PRODUCT_OPTIONS.map(option => <option key={option} value={option}>{option}</option>)}
+              </select>
+            </label>
             <ManualChoiceWithOther key={`${draftVersion}-color`} label="Cor da peça (opcional)" value={garmentColor} onChange={setGarmentColor} options={COLOR_OPTIONS} />
             {!isGift && <label className="flex flex-col gap-1 text-[9px] font-black uppercase text-gray-500">
               Preço por peça (R$) *
@@ -350,7 +347,10 @@ export function ManualCustomProductForm({ stamps, disabled = false, isGift, onAd
                         <option value="">Selecione a regra de custo</option>{printRules.map(rule => <option key={rule.id} value={rule.id}>{rule.name}</option>)}
                       </select>
                     </label>
-                    <ManualChoiceWithOther label="Local da estampa (opcional)" value={art.location} onChange={(value) => updateArtwork(art.id, 'location', value)} options={LOCATION_OPTIONS} />
+                    <label className="flex flex-col gap-1 text-sm font-bold">Quantidade desta estampa por peça
+                       <input type="number" min="1" max="20" value={art.quantityPerPiece || '1'} onChange={event => updateArtwork(art.id, 'quantityPerPiece', event.target.value)} className="min-h-10 border border-black/15 bg-white px-3" />
+                     </label>
+                     <ManualChoiceWithOther label="Local da estampa (opcional)" value={art.location} onChange={(value) => updateArtwork(art.id, 'location', value)} options={LOCATION_OPTIONS} />
                     {selectedStamp && availableSizes.length > 0 ? (
                       <label className="flex flex-col gap-1 text-[8px] font-black uppercase text-gray-500 sm:col-span-2">
                         Medida da estampa (obrigatória para baixar estoque)
