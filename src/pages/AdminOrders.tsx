@@ -9,7 +9,7 @@ import { assertManualOrderStock, manualVariantBalance } from '../../shared/manua
 import { garmentFamily, garmentTitle } from '../../shared/garmentModels';
 import { collection, deleteDoc, doc, getDoc, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { AnimatePresence, motion } from 'framer-motion';
-import { BadgePercent, BarChart3, BellRing, Boxes, CheckCircle, ChevronDown, ChevronUp, ClipboardCheck, ClipboardList, Eye, EyeOff, Factory, FileSpreadsheet, Gift, Images, Layers, LayoutDashboard, Loader2, Mail, MessageCircle, Package, Plus, Radio, RefreshCw, ScanLine, Search, Sparkles, Trash2, Truck, Users, WalletCards, Warehouse, XCircle } from 'lucide-react';
+import { BadgePercent, BarChart3, BellRing, Boxes, CheckCircle, ChevronDown, ChevronUp, ClipboardCheck, ClipboardList, Eye, EyeOff, Factory, FileSpreadsheet, Gift, Images, Layers, LayoutDashboard, Loader2, Mail, MessageCircle, Package, Plus, Radio, RefreshCw, ScanLine, Search, Shirt, Sparkles, Trash2, Truck, Users, WalletCards, Warehouse, XCircle } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import toast from 'react-hot-toast';
@@ -117,12 +117,14 @@ const AdminProductionCenter = lazyWithRetry(() => import('../components/admin/pr
 const AdminShippingCenter = lazyWithRetry(() => import('../components/admin/shipping/AdminShippingCenter').then(m => ({ default: m.AdminShippingCenter })));
 const ManagementDashboard = lazyWithRetry(() => import('../components/management/ManagementDashboard'));
 const PricingWorkbench = lazyWithRetry(() => import('../components/admin/PricingWorkbench'));
+const VirtualRackPrototype = lazyWithRetry(() => import('../components/admin/VirtualRackPrototype'));
 
 
 type ManagementTab =
   | 'pricing'
   | 'dashboard'
   | 'catalog'
+  | 'virtual_rack'
   | 'orders'
   | 'pdv'
   | 'production'
@@ -145,6 +147,7 @@ const MANAGEMENT_TABS: Array<{ id: ManagementTab; label: string; icon: React.Ele
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'pricing', label: 'Preços & orçamentos', icon: FileSpreadsheet },
   { id: 'catalog', label: 'Catálogo', icon: Boxes },
+  { id: 'virtual_rack', label: 'Arara virtual · teste', icon: Shirt },
   { id: 'orders', label: 'Pedidos', icon: ClipboardList },
   { id: 'pdv', label: 'PDV', icon: ScanLine },
   { id: 'production', label: 'Produção', icon: Factory },
@@ -2258,7 +2261,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
 
       <nav aria-label="Módulos da Central de Gestão" className="sticky top-[var(--site-header-height)] z-30 bg-white border-b border-black/10 shadow-sm">
         <div className="flex overflow-x-auto scrollbar-none px-2 sm:px-4 lg:px-6 py-2 gap-1 snap-x">
-          {MANAGEMENT_TABS.map(({ id, label, icon: Icon }) => (
+          {MANAGEMENT_TABS.filter(tab => tab.id !== 'virtual_rack' || (user?.email?.trim().toLowerCase() === 'fpacstore@gmail.com' && user?.emailVerified)).map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               type="button"
@@ -3663,6 +3666,10 @@ Total: R$ ${totalSum.toFixed(2)}`;
         </React.Suspense>
       ) : activeTab === 'pricing' ? (
         <PricingWorkbench />
+      ) : activeTab === 'virtual_rack' ? (
+        <React.Suspense fallback={<div role="status" className="p-12 text-center">Carregando arara virtual...</div>}>
+          <VirtualRackPrototype />
+        </React.Suspense>
       ) : activeTab === 'stock_center' ? (
         <React.Suspense fallback={<div className="p-12 text-center text-sm font-bold uppercase tracking-widest text-black/50 animate-pulse">Carregando Gestão de Estoque...</div>}>
           <AdminStockCenter />
