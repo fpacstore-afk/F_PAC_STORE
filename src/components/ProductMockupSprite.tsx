@@ -39,7 +39,8 @@ export function ProductMockupSprite({
         className={cn('absolute inset-0 bg-no-repeat', imageClassName)}
         style={{
           backgroundImage: kind === 'regata' ? 'url(/product-visuals/regata-front-back-v1.webp)' : `url(/product-visuals/fpac-products-${view}-v1.webp)`,
-          backgroundSize: kind === 'regata' ? '200% 100%' : '300% 200%',
+          // The source atlas has model portraits below the flat garment. Crop them out.
+          backgroundSize: kind === 'regata' ? '200% 120%' : '300% 200%',
           backgroundPosition: kind === 'regata' ? `${view === 'front' ? 0 : 100}% 0%` : getSpritePosition(kind),
           filter: recolor ? `url(#${filterId})` : undefined,
           // The source back sprite includes a small fragment of the next row.

@@ -75,3 +75,43 @@
 @media(max-width:960px){.rack-layout{grid-template-columns:1fr}.rack-stage{position:relative;top:auto;min-height:560px}}
 @media(max-width:600px){.rack-stage{min-height:540px}.rack-stage-top,.rack-stage-bottom{font-size:.55rem}.rack-stage-intro{align-items:start}.rack-stage-intro h2{font-size:1.5rem}.rack-gallery-nav button{width:34px;height:34px}.rack-rail{top:200px}.rack-rail:before,.rack-rail:after{height:280px}.rack-gallery{gap:.7rem;padding-top:3.4rem}.rack-gallery-card{flex-basis:190px}.rack-gallery-hook{top:-38px;height:41px}.rack-gallery-meta strong{font-size:.91rem}}
 @media(prefers-reduced-motion:reduce){.rack-gallery-card{animation:none;transition:none}.rack-gallery-face,.rack-gallery-angle,.rack-gallery-nav button{transition:none}.rack-gallery{scroll-behavior:auto}}
+
+/* Garment rotation and individually selected color variants */
+.rack-gallery-image{perspective:900px;background:#ebe7dc}
+.rack-gallery-face{backface-visibility:hidden;transform-origin:50% 50%;transition:opacity .42s ease,transform .55s cubic-bezier(.2,.75,.2,1)}
+.rack-gallery-front{opacity:1;transform:rotateY(0) scale(1)}
+.rack-gallery-back{opacity:0;transform:rotateY(-85deg) scale(.96)}
+.rack-gallery-angle-front{opacity:1}
+.rack-gallery-angle-back{opacity:0}
+.rack-gallery-card.is-flipped .rack-gallery-front{opacity:0;transform:rotateY(85deg) scale(.96)}
+.rack-gallery-card.is-flipped .rack-gallery-back{opacity:1;transform:rotateY(0) scale(1)}
+.rack-gallery-card.is-flipped .rack-gallery-angle-front{opacity:0}
+.rack-gallery-card.is-flipped .rack-gallery-angle-back{opacity:1}
+.rack-gallery-hanger{position:absolute;left:50%;top:-51px;width:94px;height:109px;transform:translateX(-50%);z-index:4;overflow:visible;filter:drop-shadow(0 2px 2px #0005);pointer-events:none}
+.rack-gallery-hanger path{fill:none;stroke:#383330;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.rack-gallery-hanger path:nth-child(2){stroke-width:4;fill:#b4a27822}
+.rack-gallery-hook{display:none}
+.rack-product-picker{position:relative;z-index:2;background:#fff;border-top:3px solid #edbd00;padding:1.1rem 1.3rem 1.3rem}
+.rack-product-picker>strong{display:block;font-size:.68rem;letter-spacing:.15em;margin-bottom:.7rem;color:#8f6b00}
+.rack-product-options{display:flex;gap:.4rem;overflow-x:auto;scrollbar-width:thin;padding-bottom:.25rem}
+.rack-product-options button{flex:none;border:1px solid #bbb;background:#fff;padding:.65rem .75rem;font-size:.81rem;font-weight:800;cursor:pointer;transition:background .18s ease,color .18s ease}
+.rack-product-options button[aria-pressed=true]{background:#151515;color:#f1c000;border-color:#151515}
+.rack-picker-colors{border:0;padding:0;margin:.9rem 0 .2rem}
+.rack-picker-colors legend{font-size:.76rem;font-weight:900;margin-bottom:.5rem}
+.rack-picker-colors>div{display:flex;flex-wrap:wrap;gap:.55rem}
+.rack-picker-colors button{width:34px;height:34px;border-radius:50%;border:1px solid #999;cursor:pointer;box-shadow:0 0 0 3px white}
+.rack-picker-colors button[aria-pressed=true]{outline:3px solid #e6b600;outline-offset:2px}
+.rack-product-picker p{font-size:.74rem;line-height:1.35;color:#656057;margin:.75rem 0 0}
+.rack-composition-piece{border:1px solid transparent;background:#fff;padding:.2rem;text-align:left;cursor:pointer}
+.rack-composition-piece[aria-pressed=true]{border-color:#dfae00}
+.rack-composition-piece:focus-visible,.rack-product-options button:focus-visible,.rack-picker-colors button:focus-visible{outline:3px solid #e6b600;outline-offset:2px}
+.rack-stage{min-height:710px}
+@media(hover:hover) and (pointer:fine){
+ .rack-gallery-card:hover .rack-gallery-front{opacity:0;transform:rotateY(85deg) scale(.96)}
+ .rack-gallery-card:hover .rack-gallery-back{opacity:1;transform:rotateY(0) scale(1)}
+ .rack-gallery-card:hover .rack-gallery-angle-front{opacity:0}
+ .rack-gallery-card:hover .rack-gallery-angle-back{opacity:1}
+}
+@media(max-width:960px){.rack-stage{min-height:600px}}
+@media(max-width:600px){.rack-stage{min-height:580px}.rack-gallery-hanger{top:-43px;width:78px;height:94px}.rack-product-picker{padding:.9rem}.rack-product-options button{font-size:.75rem}}
+@media(prefers-reduced-motion:reduce){.rack-gallery-face,.rack-product-options button{transition:none}}

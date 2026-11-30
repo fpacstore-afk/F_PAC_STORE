@@ -63,19 +63,23 @@ function GalleryCard({ item, index, color, selected, onSelect }: {
   const [flipped, setFlipped] = useState(false);
   return <article className={`rack-gallery-card ${flipped ? 'is-flipped' : ''} ${selected ? 'is-selected' : ''}`}
     style={{ animationDelay: `${index * 65}ms` }}>
-    <span className="rack-gallery-hook" aria-hidden="true" />
-    <div className="rack-gallery-image" role="img" aria-label={`${item.name}, ${color.name}. Costas inicialmente; frente ao passar o mouse ou tocar em Ver frente.`}>
-      <ProductMockupSprite kind={item.kind} tone={color.hex} view="back" className="rack-gallery-face rack-gallery-back" />
+    <svg className="rack-gallery-hanger" viewBox="0 0 160 100" aria-hidden="true">
+      <path d="M78 32c-9-3-10-15-2-20 8-5 19 1 18 10-1 5-4 8-9 11v8" />
+      <path d="M80 40 12 78c-8 5-4 12 5 12h126c9 0 13-7 5-12L80 40Z" />
+      <path d="M18 85h124" />
+    </svg>
+    <div className="rack-gallery-image" role="img" aria-label={`${item.name}, ${color.name}. Frente inicialmente; costas ao passar o mouse ou tocar em Ver costas.`}>
       <ProductMockupSprite kind={item.kind} tone={color.hex} view="front" className="rack-gallery-face rack-gallery-front" />
-      <span className="rack-gallery-angle rack-gallery-angle-back">COSTAS</span>
+      <ProductMockupSprite kind={item.kind} tone={color.hex} view="back" className="rack-gallery-face rack-gallery-back" />
       <span className="rack-gallery-angle rack-gallery-angle-front">FRENTE</span>
+      <span className="rack-gallery-angle rack-gallery-angle-back">COSTAS</span>
     </div>
     <div className="rack-gallery-meta">
-      <span>{String(index + 1).padStart(2, '0')} / {item.piece === 'top' ? 'CAMISETA' : item.piece === 'shorts' ? 'INFERIOR' : 'ACESSÓRIO'}</span>
+      <span>{String(index + 1).padStart(2, '0')} / {item.piece === 'top' ? 'PEÇA DE CIMA' : item.piece === 'shorts' ? 'INFERIOR' : 'ACESSÓRIO'}</span>
       <strong>{item.name}</strong><small>{color.name}</small>
       <div className="rack-gallery-actions">
         <button type="button" className="rack-flip-button" onClick={() => setFlipped(value => !value)}
-          aria-label={`${flipped ? 'Ver costas' : 'Ver frente'} de ${item.name}`}>{flipped ? 'Ver costas' : 'Ver frente'}</button>
+          aria-label={`${flipped ? 'Ver frente' : 'Ver costas'} de ${item.name} ${color.name}`}>{flipped ? 'Ver frente' : 'Ver costas'}</button>
         <button type="button" className="rack-select-button" aria-pressed={selected} onClick={onSelect}>
           {selected ? '✓ No look' : '+ Usar no look'}
         </button>
@@ -90,14 +94,21 @@ export default function VirtualRackPrototype() {
   const [draft, setDraft] = useState<RackDraft>(initial);
   const [saved, setSaved] = useState(true);
   const [message, setMessage] = useState('');
+  const [selectedKind, setSelectedKind] = useState<ProductVisualKind>('oversized');
   const galleryRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!owner || !user) return;
-    try { setDraft(parseDraft(localStorage.getItem(storageKey(user.uid)))); }
+    try {
+      const nextDraft = parseDraft(localStorage.getItem(storageKey(user.uid)));
+      setDraft(nextDraft);
+      setSelectedKind(nextDraft.top.kind);
+    }
     catch { setDraft(initial); }
     setSaved(true);
   }, [owner, user?.uid]);
+
+  useEffect(() => { galleryRef.current?.scrollTo({ left: 0, behavior: 'smooth' }); }, [selectedKind]);
 
   const update = (piece: Piece, changes: Partial<RackItem>) => {
     setDraft(previous => ({ ...previous, [piece]: { ...previous[piece], ...changes } }));
@@ -128,12 +139,14 @@ export default function VirtualRackPrototype() {
   };
   const reset = () => {
     setDraft(initial);
+    setSelectedKind(initial.top.kind);
     setSaved(false);
     setMessage('Combinação inicial restaurada. Salve para substituir seu rascunho neste navegador.');
   };
   const active = useMemo(() => (['top', 'shorts', 'cap'] as Piece[]).filter(piece => draft[piece].enabled), [draft]);
   const hasAllPrices = active.every(piece => draft[piece].price.trim() !== '');
   const total = active.reduce((sum, piece) => sum + money(draft[piece].price), 0);
+  const selectedModel = galleryItems.find(item => item.kind === selectedKind) || galleryItems[0];
 
   if (loading) return <p role="status" className="p-10 text-center">Verificando acesso à arara virtual...</p>;
   if (!owner) return <div className="rack-denied"><LockKeyhole aria-hidden="true" /><h2>Acesso restrito</h2><p>Esta página de teste está disponível apenas para a conta proprietária da F PAC STORE.</p></div>;
@@ -150,24 +163,38 @@ export default function VirtualRackPrototype() {
     <div className="rack-layout">
       <div className="rack-stage" aria-label="Arara virtual de modelos">
         <div className="rack-stage-top"><span>F PAC / LOOK STUDIO</span><span>PRÉVIA ILUSTRATIVA</span></div>
-        <div className="rack-stage-intro"><div><span>01 / EXPLORE</span><h2>Passe o mouse. <em>Veja a frente.</em></h2>
-          <p>Explore as peças na arara e escolha o que entra no seu look. No celular, toque em “Ver frente”.</p></div>
+        <div className="rack-stage-intro"><div><span>01 / EXPLORE</span><h2>Veja a frente. <em>Descubra as costas.</em></h2>
+          <p>Escolha uma peça abaixo e explore suas cores. Passe o mouse para virar ou toque em "Ver costas".</p></div>
           <div className="rack-gallery-nav" role="group" aria-label="Navegar pela arara">
             <button type="button" aria-label="Peças anteriores" onClick={() => galleryRef.current?.scrollBy({ left: -280, behavior: 'smooth' })}><ArrowLeft size={19} /></button>
             <button type="button" aria-label="Próximas peças" onClick={() => galleryRef.current?.scrollBy({ left: 280, behavior: 'smooth' })}><ArrowRight size={19} /></button>
           </div>
         </div>
         <div className="rack-rail" aria-hidden="true" />
-        <div className="rack-gallery" ref={galleryRef} aria-label="Modelos de teste disponíveis">
-          {galleryItems.map((item, index) => <GalleryCard key={item.kind} item={item} index={index}
-            color={draft[item.piece].color}
-            selected={draft[item.piece].enabled && draft[item.piece].kind === item.kind}
+        <div className="rack-gallery" ref={galleryRef} aria-label={`Variações de cor de ${selectedModel.name}`}>
+          {colors.map((color, index) => <GalleryCard key={`${selectedKind}-${color.name}`} item={selectedModel} index={index}
+            color={color}
+            selected={draft[selectedModel.piece].enabled && draft[selectedModel.piece].kind === selectedKind && draft[selectedModel.piece].color.name === color.name}
             onSelect={() => {
-              if (item.piece === 'top') update('top', { kind: item.kind, name: item.name, enabled: true });
-              else update(item.piece, { enabled: !draft[item.piece].enabled });
+              update(selectedModel.piece, { kind: selectedKind, name: selectedModel.name, color, enabled: true });
             }} />)}
         </div>
-        <div className="rack-stage-bottom"><span>DESLIZE PARA VER MAIS MODELOS →</span><span>F PAC STORE ©</span></div>
+        <div className="rack-stage-bottom"><span>DESLIZE PARA VER MAIS CORES →</span><span>F PAC STORE ©</span></div>
+        <div className="rack-product-picker">
+          <strong>02 / ESCOLHA A PEÇA</strong>
+          <div className="rack-product-options" role="group" aria-label="Produto exibido na arara">
+            {galleryItems.map(item => <button type="button" key={item.kind}
+              aria-pressed={selectedKind === item.kind} onClick={() => setSelectedKind(item.kind)}>{item.name}</button>)}
+          </div>
+          <fieldset className="rack-picker-colors"><legend>Cor de {selectedModel.name} no look</legend>
+            <div>{colors.map(color => <button key={color.name} type="button"
+              aria-label={`${selectedModel.name}: ${color.name}`}
+              aria-pressed={draft[selectedModel.piece].kind === selectedKind && draft[selectedModel.piece].color.name === color.name && draft[selectedModel.piece].enabled}
+              title={color.name} onClick={() => update(selectedModel.piece, { kind: selectedKind, name: selectedModel.name, color, enabled: true })}
+              style={{ background: color.hex }} />)}</div>
+          </fieldset>
+          <p>Cada cor altera apenas esta peça. Camiseta, bermuda e boné mantêm escolhas independentes.</p>
+        </div>
       </div>
 
       <aside className="rack-panel" aria-label="Controles da arara virtual">
@@ -185,11 +212,12 @@ export default function VirtualRackPrototype() {
         <div className="rack-composition" aria-label="Look selecionado">
           <strong>SEU LOOK EM TESTE</strong>
           <div className="rack-composition-pieces">
-            {active.map(piece => <div key={piece} className="rack-composition-piece">
+            {active.map(piece => <button type="button" key={piece} className="rack-composition-piece"
+              aria-pressed={selectedKind === draft[piece].kind} onClick={() => setSelectedKind(draft[piece].kind)}>
               <ProductMockupSprite kind={draft[piece].kind} tone={draft[piece].color.hex} view={draft.view}
                 className="rack-composition-image" label={`${draft[piece].name}, vista ${draft.view === 'front' ? 'frontal' : 'traseira'}`} />
               <span>{draft[piece].name}</span>
-            </div>)}
+            </button>)}
           </div>
         </div>
 
@@ -201,6 +229,7 @@ export default function VirtualRackPrototype() {
             {piece === 'top' && <label>Modelo<select value={draft.top.kind} onChange={event => {
               const kind = event.target.value as ProductVisualKind;
               update('top', { kind, name: models.find(model => model.kind === kind)?.name || '' });
+              setSelectedKind(kind);
             }}>{models.map(model => <option value={model.kind} key={model.kind}>{model.name}</option>)}</select></label>}
             <label>Nome para este teste<input maxLength={60} value={draft[piece].name} onChange={event => update(piece, { name: event.target.value })} /></label>
             <fieldset className="rack-colors"><legend>Cor da peça</legend><div>{colors.map(color => <button key={color.name} type="button" className={draft[piece].color.name === color.name ? 'selected' : ''} aria-label={`${piece}: ${color.name}`} aria-pressed={draft[piece].color.name === color.name} title={color.name} onClick={() => update(piece, { color })}><span style={{ background: color.hex }} /></button>)}</div><small>{draft[piece].color.name}</small></fieldset>
