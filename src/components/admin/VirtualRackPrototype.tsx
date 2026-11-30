@@ -72,6 +72,7 @@ export default function VirtualRackPrototype() {
   const setView = (view: RackDraft['view']) => {
     setDraft(previous => ({ ...previous, view }));
     setSaved(false);
+    setMessage('');
   };
   const preset = (name: 'duo' | 'trio' | 'solo') => {
     setDraft(previous => ({ ...previous,
@@ -80,6 +81,7 @@ export default function VirtualRackPrototype() {
       cap: { ...previous.cap, enabled: name === 'trio' },
     }));
     setSaved(false);
+    setMessage('');
   };
   const save = () => {
     if (!user) return;
