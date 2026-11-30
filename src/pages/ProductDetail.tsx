@@ -1,7 +1,6 @@
 import { StorefrontImage } from '../components/StorefrontImage';
 import { cartAvailabilityIssues } from '../../shared/cartAvailability';
 import { StorefrontPrice } from '../components/StorefrontPrice';
-import { formatStorefrontAmount } from '../lib/storefrontPrice';
 import { isAdminIdentity } from '../../shared/adminIdentity';
 import { GarmentModelSelector } from '../components/GarmentModelSelector';
 import { CatalogUnavailable } from '../components/CatalogUnavailable';
@@ -2086,16 +2085,6 @@ export default function ProductDetail() {
                         </span>
                       )}
                     </div>
-                  </div>
-                  <div className="space-y-1.5 align-right text-left sm:text-right">
-                    <span className="inline-block text-[9px] font-extrabold text-zinc-950 bg-[#eab308] px-3 py-1 rounded-lg uppercase tracking-wider shadow-xs">
-                      PIX COM 5% OFF EXTRA
-                    </span>
-                    <p className="text-[10.5px] font-black text-gray-500 uppercase tracking-widest font-mono">
-                      SAI POR {" "}
-                      {formatStorefrontAmount(effectivePrice * 0.95)}{" "}
-                      NO PIX
-                    </p>
                   </div>
                 </div>
 
