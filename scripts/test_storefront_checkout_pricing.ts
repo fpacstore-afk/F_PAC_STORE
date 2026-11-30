@@ -119,8 +119,8 @@ await check('11.11 checkout honors the advertised prices and pairs only particip
         customerInfo: {}, paymentMethodId: method,
       }, { priceOnly: true, now: campaignTime });
       const expectedCents = Math.round(entry.expected * 100);
-      const pixCents = method === 'pix' ? Math.round(expectedCents * 0.05) : 0;
-      assert.equal(front.total, (expectedCents - pixCents) / 100);
+      assert.equal(front.pixDiscount, 0);
+      assert.equal(front.total, expectedCents / 100);
       assert.equal(back.pricing.total, front.total);
       assert.equal(back.pricing.weeklyPromotionDiscount, front.promotionDiscount);
     }
