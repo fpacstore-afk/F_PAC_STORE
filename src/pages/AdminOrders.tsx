@@ -1771,6 +1771,7 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
     if (!order) throw new Error('Link gerado. Atualize os pedidos para preparar a mensagem ao cliente.');
     const message = formatManualPaymentRequest({ ...order, id: orderId }, result.url);
     setGeneratedOrderLink({ orderId, url: result.url, phone: String(order.customerPhone || order.customerPhone2 || ''), email: String(order.customerEmail || ''), ...message });
+    window.setTimeout(() => document.getElementById('generated-payment-message')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
     return result.url as string;
   };
 
@@ -2342,7 +2343,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
           </div>
 
 
-          {generatedOrderLink && <section role="status" className="mb-4 space-y-3 border border-amber-400 bg-amber-50 p-4 text-sm">
+          {generatedOrderLink && <section id="generated-payment-message" role="status" className="mb-4 space-y-3 border border-amber-400 bg-amber-50 p-4 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2"><div><strong>Pedido #{generatedOrderLink.orderId} · mensagem de pagamento</strong><p className="text-xs text-gray-600">Confira a mensagem e escolha o canal. A mensagem só é enviada depois de confirmar no WhatsApp ou no seu aplicativo de e-mail.</p></div><button type="button" onClick={() => setGeneratedOrderLink(null)} className="border px-3 py-2">Fechar</button></div>
             <textarea readOnly value={generatedOrderLink.whatsappText} aria-label="Mensagem com pedido e link de pagamento" rows={12} className="w-full border bg-white p-3 text-xs leading-relaxed" onFocus={event => event.currentTarget.select()} />
             <div className="flex flex-wrap gap-2">
