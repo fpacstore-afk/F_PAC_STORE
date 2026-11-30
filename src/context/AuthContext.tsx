@@ -5,6 +5,7 @@ import {
   onAuthStateChanged, 
   User, 
   GoogleAuthProvider, 
+  OAuthProvider,
   signInWithPopup, 
   signOut,
   signInWithEmailAndPassword,
@@ -27,6 +28,11 @@ const registerSignupCashback = async (user: User) => {
   await fetch(getPublicApiUrl('/api/cashback/wallet'), { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
 };
 
+const rememberSignInMethod = (method: 'google' | 'apple' | 'email') => {
+  try { window.localStorage.setItem('fpac:last-sign-in-method', method); }
+  catch { /* A blocked browser storage must never fail sign-in. */ }
+};
+
 export interface UserProfile {
   name: string;
   email: string;
@@ -47,6 +53,7 @@ interface AuthContextType {
   profile: UserProfile | null;
   loading: boolean;
   loginWithGoogle: () => Promise<void>;
+  loginWithApple: () => Promise<void>;
   loginWithEmail: (email: string, pass: string) => Promise<void>;
   registerWithEmail: (email: string, pass: string, name: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
@@ -198,6 +205,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
       const result = await signInWithPopup(auth, provider);
+      rememberSignInMethod('google');
+      void registerSignupCashback(result.user).catch(() => {});
+    } catch (error: any) {
+      if (!beginMfa(error)) handleAuthError(error);
+    }
+  };
+
+  const loginWithApple = async () => {
+    try {
+      const provider = new OAuthProvider('apple.com');
+      provider.addScope('email');
+      provider.addScope('name');
+      const result = await signInWithPopup(auth, provider);
+      rememberSignInMethod('apple');
       void registerSignupCashback(result.user).catch(() => {});
     } catch (error: any) {
       if (!beginMfa(error)) handleAuthError(error);
@@ -207,6 +228,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const loginWithEmail = async (email: string, pass: string) => {
     try {
       await signInWithEmailAndPassword(auth, email, pass);
+      rememberSignInMethod('email');
     } catch (error: any) {
       if (!beginMfa(error)) handleAuthError(error);
     }
@@ -217,6 +239,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const policy = await validatePassword(auth, pass);
       if (!policy.isValid) throw { code: 'auth/password-does-not-meet-requirements' };
       const result = await createUserWithEmailAndPassword(auth, email, pass);
+      rememberSignInMethod('email');
       await updateFirebaseProfile(result.user, { displayName: name });
       auth.languageCode = 'pt-BR';
       try { await sendEmailVerification(result.user); }
@@ -286,6 +309,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       profile, 
       loading, 
       loginWithGoogle, 
+      loginWithApple,
       loginWithEmail, 
       registerWithEmail, 
       resetPassword,
