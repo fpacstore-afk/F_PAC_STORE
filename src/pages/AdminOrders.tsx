@@ -36,6 +36,8 @@ import { mergeProductsWithPrivateCosts, usePrivateProductCosts } from '../hooks/
 import { authenticatedFetch, parseApiJson } from '../lib/api';
 import { db } from '../lib/firebase';
 import { manualProductIdentity } from '../lib/manualProductIdentity';
+import { formatManualPaymentRequest } from '../../shared/manualPaymentMessage';
+import { manualWhatsAppUrl } from '../../shared/notificationContacts';
 import { buildManualCustomProduction, isPrivateManualArtworkUrl } from '../lib/manualCustomOrder';
 import { isJoinvilleCEP } from '../lib/shipping';
 import { cn, getEffectivePrice } from '../lib/utils';
@@ -293,7 +295,7 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
   const [orderSubView, setOrderSubView] = useState<'list' | 'reports' | 'logs'>('list');
   const [orderListView, setOrderListView] = useState<'active' | 'completed' | 'all'>('active');
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
-  const [generatedOrderLink, setGeneratedOrderLink] = useState<{ orderId: string; url: string } | null>(null);
+  const [generatedOrderLink, setGeneratedOrderLink] = useState<{ orderId: string; url: string; phone: string; email: string; subject: string; whatsappText: string; emailBody: string } | null>(null);
   const [historicalSale, setHistoricalSale] = useState(false);
   const [saleDate, setSaleDate] = useState('');
   const [garmentHistory, setGarmentHistory] = useState('');
@@ -1761,11 +1763,14 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
     }
   };
 
-  const issueOrderLink = async (orderId: string) => {
+  const issueOrderLink = async (orderId: string, savedOrder?: any) => {
     const response = await authenticatedFetch(`/api/admin/orders/${encodeURIComponent(orderId)}/payment-link`, { method: 'POST' });
     const result = await parseApiJson<any>(response);
     if (!response.ok || !result.url) throw new Error(result.message || 'Não foi possível gerar o link do pedido.');
-    setGeneratedOrderLink({ orderId, url: result.url });
+    const order = savedOrder || orders.find(candidate => candidate.id === orderId);
+    if (!order) throw new Error('Link gerado. Atualize os pedidos para preparar a mensagem ao cliente.');
+    const message = formatManualPaymentRequest({ ...order, id: orderId }, result.url);
+    setGeneratedOrderLink({ orderId, url: result.url, phone: String(order.customerPhone || order.customerPhone2 || ''), email: String(order.customerEmail || ''), ...message });
     return result.url as string;
   };
 
@@ -1982,6 +1987,7 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
         observations: manualOrderObs,
         deliveryDate: manualOrderDeliveryDate,
         isManual: true,
+        paymentLinkRequested: generateLink,
         isGift: manualOrderKind === 'gift',
         orderKind: manualOrderKind,
         shippingMethod: isRetirada ? 'Retirada' : manualShippingMethod,
@@ -2007,7 +2013,7 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
         }
 
         // Disparar WhatsApp + e-mail pelo fluxo centralizado quando estiver aguardando pagamento.
-        if ((!isHistorical || notifyHistoricalCustomer) && initBalanceDue > 0 && manualOrderStatus !== 'cancelled' && (custPhone.trim() || custEmail.trim())) {
+        if (!generateLink && (!isHistorical || notifyHistoricalCustomer) && initBalanceDue > 0 && manualOrderStatus !== 'cancelled' && (custPhone.trim() || custEmail.trim())) {
           authenticatedFetch('/api/automation/stage-notification', {
             method: 'POST',
             headers: {
@@ -2092,7 +2098,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
 
       if (initialPaymentSaved) toast.success(`Pedido #${orderId} registrado com sucesso!`);
       if (generateLink) {
-        try { await issueOrderLink(orderId); }
+        try { await issueOrderLink(orderId, orderPayload); }
         catch (error: any) { toast.error(`Pedido salvo. ${error.message || 'Abra o pedido para gerar o link novamente.'}`); }
       }
       
@@ -2336,7 +2342,17 @@ Total: R$ ${totalSum.toFixed(2)}`;
           </div>
 
 
-          {generatedOrderLink && <div role="status" className="mb-4 flex flex-wrap items-center gap-3 border border-amber-400 bg-amber-50 p-4 text-sm"><strong>Link de pagamento Pix do pedido #{generatedOrderLink.orderId}</strong><input readOnly value={generatedOrderLink.url} aria-label="Link do pedido" className="min-w-0 flex-1 border bg-white p-2" /><button type="button" onClick={() => void navigator.clipboard.writeText(generatedOrderLink.url).then(() => toast.success('Link copiado.'))} className="bg-black px-4 py-2 font-bold text-white">Copiar link</button><button type="button" onClick={() => setGeneratedOrderLink(null)} className="border px-3 py-2">Fechar</button></div>}
+          {generatedOrderLink && <section role="status" className="mb-4 space-y-3 border border-amber-400 bg-amber-50 p-4 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2"><div><strong>Pedido #{generatedOrderLink.orderId} · mensagem de pagamento</strong><p className="text-xs text-gray-600">Confira a mensagem e escolha o canal. A mensagem só é enviada depois de confirmar no WhatsApp ou no seu aplicativo de e-mail.</p></div><button type="button" onClick={() => setGeneratedOrderLink(null)} className="border px-3 py-2">Fechar</button></div>
+            <textarea readOnly value={generatedOrderLink.whatsappText} aria-label="Mensagem com pedido e link de pagamento" rows={12} className="w-full border bg-white p-3 text-xs leading-relaxed" onFocus={event => event.currentTarget.select()} />
+            <div className="flex flex-wrap gap-2">
+              {generatedOrderLink.phone && <button type="button" onClick={() => { try { window.open(manualWhatsAppUrl(generatedOrderLink.phone, generatedOrderLink.whatsappText), '_blank', 'noopener,noreferrer'); } catch (error: any) { toast.error(error.message); } }} className="bg-[#075e54] px-4 py-2 font-bold text-white">Abrir WhatsApp · {generatedOrderLink.phone}</button>}
+              {generatedOrderLink.email && <a href={`mailto:${encodeURIComponent(generatedOrderLink.email)}?subject=${encodeURIComponent(generatedOrderLink.subject)}&body=${encodeURIComponent(generatedOrderLink.emailBody)}`} className="bg-black px-4 py-2 font-bold text-white">Preparar e-mail · {generatedOrderLink.email}</a>}
+              <button type="button" onClick={() => void navigator.clipboard.writeText(generatedOrderLink.whatsappText).then(() => toast.success('Mensagem copiada.'))} className="border px-4 py-2 font-bold">Copiar mensagem</button>
+              <button type="button" onClick={() => void navigator.clipboard.writeText(generatedOrderLink.url).then(() => toast.success('Link copiado.'))} className="border px-4 py-2 font-bold">Copiar link</button>
+            </div>
+            {!generatedOrderLink.phone && !generatedOrderLink.email && <p className="text-xs text-amber-900">Cadastre um contato no pedido ou copie a mensagem para enviar por outro canal.</p>}
+          </section>}
           <AnimatePresence>
             {isOrderMaintenanceOpen && (
               <motion.div
