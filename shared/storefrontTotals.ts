@@ -54,11 +54,8 @@ export function calculateStorefrontTotals(input: {
       : !promotion ? 5 : couponRate;
     couponRate = Math.min(50, activeCouponRate + Number(input.customerCouponRate));
   }
-  let pixDiscountRate = 5;
-  if (promotion?.discount_type === 'pix_discount') {
-    pixDiscountRate = promotion.pix_discount === null ? 0
-      : promotion.pix_discount ?? (promotion.discount_value === null ? 0 : promotion.discount_value ?? 10);
-  } else if (promotion?.pix_discount !== undefined) pixDiscountRate = promotion.pix_discount === null ? 0 : promotion.pix_discount;
+  // Pix remains a payment method, without an automatic payment-method discount.
+  const pixDiscountRate = 0;
   const flash = getFlashSaleInfo(now);
   const flashSaleDiscount = flash.isActive && input.items.length > 0 && !promotion ? flash.discountValue : 0;
   const campaign = campaign1111CartOffer(input.items, now);
@@ -79,6 +76,6 @@ export function selectActivePromotion(promotions: WeeklyPromotion[], now = Date.
   return promotions.filter(promotion => {
     const start = promotion.start_date ? new Date(promotion.start_date).getTime() : 0;
     const end = promotion.end_date ? new Date(promotion.end_date).getTime() : Infinity;
-    return promotion.active && now >= start && now <= end;
+    return promotion.active && promotion.discount_type !== 'pix_discount' && now >= start && now <= end;
   }).sort((a,b) => (b.priority ?? 0) - (a.priority ?? 0) || b.id.localeCompare(a.id))[0] ?? null;
 }
