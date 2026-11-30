@@ -2,7 +2,7 @@ import { AccountSecurity } from '../components/AccountSecurity';
 import React, { useState, useEffect } from 'react';
 import { useAuth, UserProfile } from '../context/AuthContext';
 import { authErrorMessage } from '../lib/authSecurity';
-import { ShieldCheck, Loader2, Save, LogOut, User, ChevronRight } from 'lucide-react';
+import { ShieldCheck, Loader2, Save, LogOut, User, ChevronRight, Mail, ShoppingBag } from 'lucide-react';
 import { useNavigate, Link } from 'react-router-dom';
 import { cn } from '../lib/utils';
 import { useSearchParams } from 'react-router-dom';
@@ -10,7 +10,7 @@ import { CashbackWallet } from '../components/CashbackWallet';
 
 export default function Account() {
   const [searchParams] = useSearchParams();
-  const { user, profile, loading, logout, updateProfile, loginWithGoogle, loginWithEmail, registerWithEmail, resetPassword, sendVerificationEmail, refreshEmailVerification } = useAuth();
+  const { user, profile, loading, logout, updateProfile, loginWithGoogle, loginWithApple, loginWithEmail, registerWithEmail, resetPassword, sendVerificationEmail, refreshEmailVerification } = useAuth();
   const navigate = useNavigate();
   const [formData, setFormData] = useState<UserProfile | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -18,6 +18,11 @@ export default function Account() {
   const [authPass, setAuthPass] = useState('');
   const [authName, setAuthName] = useState('');
   const [authMode, setAuthMode] = useState<'login' | 'register'>(searchParams.get('mode') === 'register' ? 'register' : 'login');
+  const [showEmailForm, setShowEmailForm] = useState(searchParams.get('mode') === 'register');
+  const lastMethod = (() => {
+    try { return window.localStorage.getItem('fpac:last-sign-in-method'); }
+    catch { return null; }
+  })();
   const [isAuthLoading, setIsAuthLoading] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
   const [verificationBusy, setVerificationBusy] = useState(false);
@@ -84,122 +89,83 @@ export default function Account() {
 
   if (!loading && !user) {
     return (
-    <div className="min-h-screen bg-white pt-4 md:pt-6 pb-20 px-4 flex flex-col items-center">
-        <div className="max-w-md w-full">
-          {/* Breadcrumbs - Desktop Only */}
-          <div className="hidden md:flex items-center gap-2 text-[8px] md:text-[9px] text-gray-500 uppercase tracking-widest mb-6">
-             <Link to="/" className="hover:text-black">INÍCIO</Link>
-             <ChevronRight size={10} />
-             <span className="text-[#eab308]">MINHA CONTA</span>
-          </div>
-          <div className="text-center mb-10">
-            <User size={48} className="text-gray-200 mx-auto mb-6" />
-            <h1 className="text-3xl font-black uppercase tracking-tighter mb-4">Minha Conta</h1>
-            <p className="text-gray-500 max-w-sm mx-auto text-sm uppercase tracking-widest leading-relaxed">
-              Acesse sua conta para gerenciar seus pedidos e dados de entrega.
-            </p>
-          </div>
-
-          <div className="bg-black/5 border border-black/10 p-8 space-y-6">
-            <div className="flex border-b border-black/10 mb-6">
-              <button 
-                onClick={() => setAuthMode('login')}
-                className={cn(
-                  "flex-1 py-3 text-[10px] font-black uppercase tracking-widest transition-all",
-                  authMode === 'login' ? "border-b-2 border-[#eab308] text-black" : "text-gray-400"
-                )}
-              >
-                Entrar
-              </button>
-              <button 
-                onClick={() => setAuthMode('register')}
-                className={cn(
-                  "flex-1 py-3 text-[10px] font-black uppercase tracking-widest transition-all",
-                  authMode === 'register' ? "border-b-2 border-[#eab308] text-black" : "text-gray-400"
-                )}
-              >
-                Cadastrar
-              </button>
+      <div className="min-h-screen bg-[#f6f5f0] px-4 pb-20 pt-6 text-[#151515] md:pt-12">
+        <div className="mx-auto grid w-full max-w-5xl overflow-hidden rounded-2xl border border-black/10 bg-white shadow-[0_20px_80px_rgba(0,0,0,0.08)] md:grid-cols-[0.9fr_1.1fr]">
+          <aside className="hidden min-h-[640px] flex-col justify-between bg-[#111114] p-10 text-white md:flex">
+            <Link to="/" className="text-base font-black uppercase tracking-widest text-[#eab308]">F PAC STORE</Link>
+            <div>
+              <p className="mb-4 text-sm font-bold uppercase tracking-widest text-[#eab308]">Sua identidade continua aqui</p>
+              <h2 className="max-w-sm text-5xl font-black uppercase leading-[0.95]">Seu estilo. Seus pedidos. Seu espaço.</h2>
+              <p className="mt-7 max-w-sm text-base leading-relaxed text-white/70">Entre para acompanhar compras e manter seus dados de entrega em um só lugar.</p>
             </div>
-
-            <form onSubmit={handleAuthSubmit} className="space-y-4">
-              {authMode === 'register' && (
-                <div>
-                  <label className="block text-[8px] font-black text-gray-400 uppercase tracking-widest mb-1 ml-1">Nome Completo</label>
-                  <input 
-                    required 
-                    type="text" 
-                    value={authName} 
-                    onChange={(e) => setAuthName(e.target.value)} 
-                    className="w-full bg-white border border-black/10 p-4 text-xs focus:outline-none focus:border-[#eab308]" 
-                    placeholder="DIGITE SEU NOME"
-                  />
-                </div>
-              )}
-              <div>
-                <label className="block text-[8px] font-black text-gray-400 uppercase tracking-widest mb-1 ml-1">E-mail</label>
-                <input 
-                  required 
-                  type="email" 
-                  autoComplete="email"
-                  value={authEmail} 
-                  onChange={(e) => setAuthEmail(e.target.value)} 
-                  className="w-full bg-white border border-black/10 p-4 text-xs focus:outline-none focus:border-[#eab308]" 
-                  placeholder="seu@email.com"
-                />
+            <p className="text-sm text-white/60">Não é só roupa. É identidade.</p>
+          </aside>
+          <main className="px-5 py-8 sm:px-10 sm:py-12">
+            <div className="mb-8 flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-gray-500">
+              <Link to="/" className="hover:text-black">Início</Link><ChevronRight size={14} /><span className="text-black">Minha conta</span>
+            </div>
+            <div className="mb-8">
+              <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-[#eab308]"><ShoppingBag size={24} /></div>
+              <h1 className="text-3xl font-black uppercase tracking-tight sm:text-4xl">{authMode === 'register' ? 'Crie sua conta' : 'Bem-vindo de volta'}</h1>
+              <p className="mt-3 max-w-md text-base leading-relaxed text-gray-600">
+                {authMode === 'register' ? 'Crie sua conta para acompanhar seus pedidos com facilidade.' : 'Acesse seus pedidos e continue de onde parou.'}
+              </p>
+            </div>
+            <div className="space-y-5">
+              <div className="flex rounded-lg bg-[#f2f2f2] p-1" role="tablist" aria-label="Acesso à conta">
+                <button type="button" role="tab" aria-selected={authMode === 'login'} onClick={() => setAuthMode('login')}
+                  className={cn('min-h-11 flex-1 rounded-md px-3 text-sm font-bold', authMode === 'login' ? 'bg-white text-black shadow-sm' : 'text-gray-600')}>Entrar</button>
+                <button type="button" role="tab" aria-selected={authMode === 'register'} onClick={() => { setAuthMode('register'); setShowEmailForm(true); }}
+                  className={cn('min-h-11 flex-1 rounded-md px-3 text-sm font-bold', authMode === 'register' ? 'bg-white text-black shadow-sm' : 'text-gray-600')}>Criar conta</button>
               </div>
-              <div>
-                <label className="block text-[8px] font-black text-gray-400 uppercase tracking-widest mb-1 ml-1">Senha</label>
-                <input 
-                  required 
-                  type="password" 
-                  autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
-                  minLength={authMode === 'register' ? 12 : undefined}
-                  value={authPass} 
-                  onChange={(e) => setAuthPass(e.target.value)} 
-                  className="w-full bg-white border border-black/10 p-4 text-xs focus:outline-none focus:border-[#eab308]" 
-                  placeholder={authMode === 'register' ? 'Pelo menos 12 caracteres' : 'Sua senha'}
-                />
-                {authMode === 'register' && <p className="mt-2 text-xs text-gray-600">Use pelo menos 12 caracteres. Uma frase fácil de lembrar é uma boa opção.</p>}
+              <div className="space-y-3">
+                {import.meta.env.VITE_APPLE_SIGN_IN_ENABLED === 'true' && (
+                  <button type="button" onClick={() => loginWithApple()} className="flex min-h-12 w-full items-center justify-center gap-3 rounded-lg bg-black px-5 text-base font-semibold text-white hover:bg-zinc-800">
+                    Continuar com Apple {lastMethod === 'apple' && <span className="rounded-full bg-white/20 px-2 py-1 text-xs">Último acesso</span>}
+                  </button>
+                )}
+                <button type="button" onClick={() => loginWithGoogle()} className="flex min-h-12 w-full items-center justify-center gap-3 rounded-lg border border-black/20 bg-white px-5 text-base font-semibold hover:bg-[#f5f5f5]">
+                  <span aria-hidden="true" className="text-xl font-bold text-[#4285f4]">G</span> Continuar com Google
+                  {lastMethod === 'google' && <span className="rounded-full bg-[#f3e8ba] px-2 py-1 text-xs">Último acesso</span>}
+                </button>
               </div>
-
-              {authMode === 'login' && (
-                <button 
-                  type="button"
-                  onClick={() => authEmail ? resetPassword(authEmail) : alert('Digite seu e-mail primeiro')}
-                  className="text-[8px] font-black uppercase text-gray-400 hover:text-black transition-colors block ml-auto"
-                >
-                  Esqueceu a senha?
+              <div className="flex items-center gap-3 text-sm text-gray-500"><span className="h-px flex-1 bg-black/10" />ou use seu e-mail<span className="h-px flex-1 bg-black/10" /></div>
+              {!showEmailForm && authMode === 'login' && (
+                <button type="button" onClick={() => setShowEmailForm(true)} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-black/20 text-base font-semibold hover:bg-[#f5f5f5]">
+                  <Mail size={18} /> Entrar com e-mail {lastMethod === 'email' && <span className="rounded-full bg-[#f3e8ba] px-2 py-1 text-xs">Último acesso</span>}
                 </button>
               )}
-
-              <button 
-                type="submit"
-                disabled={isAuthLoading}
-                className="w-full bg-black text-white font-black py-5 text-xs uppercase tracking-[0.2em] hover:bg-[#eab308] hover:text-black transition-all flex items-center justify-center gap-2"
-              >
-                {isAuthLoading ? <Loader2 className="animate-spin" size={16} /> : (authMode === 'login' ? 'Entrar' : 'Criar Conta')}
-              </button>
-            </form>
-
-            <div className="relative py-4">
-              <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-black/10"></div></div>
-              <div className="relative flex justify-center text-[8px] uppercase font-black bg-[#f9f9f9] px-4 text-gray-400">Ou continue com</div>
+              {(showEmailForm || authMode === 'register') && (
+                <form onSubmit={handleAuthSubmit} className="space-y-4">
+                  {authMode === 'register' && <div>
+                    <label htmlFor="auth-name" className="mb-2 block text-sm font-semibold">Nome completo</label>
+                    <input id="auth-name" required type="text" autoComplete="name" value={authName} onChange={e => setAuthName(e.target.value)}
+                      className="min-h-12 w-full rounded-lg border border-black/20 bg-white p-3 text-base focus:outline-none focus:border-[#eab308]" placeholder="Seu nome" />
+                  </div>}
+                  <div>
+                    <label htmlFor="auth-email" className="mb-2 block text-sm font-semibold">E-mail</label>
+                    <input id="auth-email" required type="email" autoComplete="email" value={authEmail} onChange={e => setAuthEmail(e.target.value)}
+                      className="min-h-12 w-full rounded-lg border border-black/20 bg-white p-3 text-base focus:outline-none focus:border-[#eab308]" placeholder="seu@email.com" />
+                  </div>
+                  <div>
+                    <label htmlFor="auth-password" className="mb-2 block text-sm font-semibold">Senha</label>
+                    <input id="auth-password" required type="password" autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
+                      minLength={authMode === 'register' ? 12 : undefined} value={authPass} onChange={e => setAuthPass(e.target.value)}
+                      className="min-h-12 w-full rounded-lg border border-black/20 bg-white p-3 text-base focus:outline-none focus:border-[#eab308]"
+                      placeholder={authMode === 'register' ? 'Pelo menos 12 caracteres' : 'Sua senha'} />
+                    {authMode === 'register' && <p className="mt-2 text-sm text-gray-600">Use pelo menos 12 caracteres.</p>}
+                  </div>
+                  {authMode === 'login' && <button type="button" onClick={() => authEmail ? resetPassword(authEmail) : alert('Digite seu e-mail primeiro')}
+                    className="ml-auto block min-h-11 text-sm font-semibold text-gray-600 underline hover:text-black">Esqueceu a senha?</button>}
+                  <button type="submit" disabled={isAuthLoading}
+                    className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#eab308] px-5 text-base font-bold text-black hover:bg-[#f5cc1e] disabled:opacity-50">
+                    {isAuthLoading ? <Loader2 className="animate-spin" size={18} /> : authMode === 'login' ? 'Entrar' : 'Criar conta'}
+                  </button>
+                </form>
+              )}
+              <p className="text-center text-sm leading-relaxed text-gray-500">Seus pedidos e dados ficam vinculados à sua conta. <Link to="/privacidade" className="font-semibold text-black underline">Privacidade</Link></p>
             </div>
-
-            <button 
-              onClick={() => loginWithGoogle()}
-              className="w-full bg-white border border-black text-black font-black py-4 px-12 text-[10px] uppercase tracking-[0.2em] hover:bg-black hover:text-white transition-all flex items-center justify-center gap-3"
-            >
-              <svg className="w-4 h-4" viewBox="0 0 24 24">
-                <path fill="currentColor" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                <path fill="currentColor" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                <path fill="currentColor" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
-                <path fill="currentColor" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
-              </svg>
-              Google
-            </button>
-          </div>
+          </main>
         </div>
       </div>
     );

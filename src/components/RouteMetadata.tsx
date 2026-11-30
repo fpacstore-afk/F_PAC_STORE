@@ -35,9 +35,16 @@ export function RouteMetadata() {
       <title>{pageTitle}</title>
       <meta name="description" content={defaultDescription} />
       <meta property="og:type" content="website" />
+      <meta property="og:site_name" content="F PAC STORE" />
+      <meta property="og:locale" content="pt_BR" />
       <meta property="og:title" content={pageTitle} />
       <meta property="og:description" content={defaultDescription} />
       <meta property="og:url" content={canonicalUrl} />
+      <meta property="og:image" content="https://fpacstore.com.br/estampas/logo-fpac.png" />
+      <meta name="twitter:card" content="summary_large_image" />
+      <meta name="twitter:title" content={pageTitle} />
+      <meta name="twitter:description" content={defaultDescription} />
+      <meta name="twitter:image" content="https://fpacstore.com.br/estampas/logo-fpac.png" />
       <link rel="canonical" href={canonicalUrl} />
       <meta name="robots" content={privatePage ? 'noindex, nofollow' : 'index, follow'} />
     </Helmet>

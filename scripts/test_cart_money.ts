@@ -67,6 +67,11 @@ const automatic: WeeklyPromotion = {
 };
 const checkout = { items, promotions: [automatic, exclusive], now: date, shipping: 10, pixEnabled: false, city: 'Joinville' };
 assert.equal(calculateStorefrontTotals(checkout).promotionDiscount, 7.90);
+const pixCheckout = calculateStorefrontTotals({ ...checkout, pixEnabled: true });
+assert.equal(pixCheckout.pixDiscount, 0, 'Pix must not reduce the total of new orders');
+assert.equal(pixCheckout.total, calculateStorefrontTotals(checkout).total);
+const legacyPix = { ...exclusive, id: 'legacy-pix', priority: 99, discount_type: 'pix_discount' as const, pix_discount: 5 };
+assert.equal(calculateStorefrontTotals({ ...checkout, pixEnabled: true, promotions: [legacyPix, automatic] }).promotionDiscount, 7.90, 'old Pix campaigns must not suppress current offers');
 const withCode = calculateStorefrontTotals({ ...checkout, coupon: 'camisa 15' });
 assert.equal(withCode.couponDiscount, 13.35, 'the entered campaign wins and only the selected shirt is discounted');
 assert.equal(withCode.promotionDiscount, 0);
