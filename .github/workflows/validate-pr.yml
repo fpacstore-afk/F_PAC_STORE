@@ -36,6 +36,7 @@ jobs:
       - name: Repair lockfile for review
         run: |
           npm install --package-lock-only --ignore-scripts
+          npm audit fix --package-lock-only --omit=dev || true
           echo LOCK_PATCH_START
           git diff -- package-lock.json | base64 -w 76
           echo LOCK_PATCH_END
