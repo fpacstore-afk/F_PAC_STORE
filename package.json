@@ -59,6 +59,7 @@
     "test:stock-variant-rows": "node --import tsx scripts/test_stock_variant_rows.ts",
     "test:storefront-mobile": "node --import tsx scripts/test_storefront_mobile_refresh.ts",
     "test:product-color-gallery": "node --import tsx scripts/test_product_color_gallery.ts",
+    "test:virtual-rack-catalog": "node --import tsx scripts/test_virtual_rack_catalog.ts",
     "test:product-editor-reliability": "node --import tsx scripts/test_product_editor_reliability.ts",
     "test:product-stamp-recipes": "node --import tsx scripts/test_product_stamp_recipe_editor.ts",
     "test:product-stock-identity": "node --import tsx scripts/test_product_stock_identity.ts",
