@@ -62,6 +62,15 @@
 .rack-colors button span{display:block;width:100%;height:100%;border-radius:50%;border:1px solid #0002}
 .rack-colors p{font-size:12px;margin:8px 0}
 .rack-remove{border:0;background:none;text-decoration:underline;color:#555;display:flex;align-items:center;gap:5px;font-size:12px;margin-top:auto;padding:8px 0}
+.rack-photo-setup{border:1px solid var(--line);border-top:0;padding:17px;background:#fff}
+.rack-photo-setup strong{font-size:13px}
+.rack-photo-setup p{font-size:11px;color:#666;line-height:1.4;margin:5px 0 12px}
+.rack-photo-options{display:flex;gap:8px;overflow-x:auto;padding-bottom:5px}
+.rack-photo-option{flex:0 0 105px;border:1px solid #ddd;display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:4px}
+.rack-photo-option img{grid-column:1/-1;height:110px;width:100%;object-fit:contain;background:#f5f5f4}
+.rack-photo-option button{border:1px solid #aaa;background:#fff;padding:5px 2px;font-size:10px;font-weight:800}
+.rack-photo-option button[aria-pressed=true]{background:#111;color:var(--gold);border-color:#111}
+.rack-photo-option button:disabled{opacity:.35;cursor:not-allowed}
 .rack-aside{position:sticky;top:12px}
 .rack-aside-head{background:#111;color:white;padding:21px}
 .rack-aside-head h2{color:white}.rack-aside-head p{color:#ccc;margin:0}

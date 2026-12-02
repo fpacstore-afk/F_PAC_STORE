@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { rackColors, rackMedia, rackSlot } from '../src/lib/virtualRackCatalog';
+import { rackColors, rackMedia, rackPhotos, rackSlot } from '../src/lib/virtualRackCatalog';
 import type { Product } from '../src/types/product';
 
 const product = {
@@ -25,6 +25,8 @@ assert.deepEqual(rackMedia(product, 'Preto'), {
 assert.deepEqual(rackMedia(product, 'Branco'), {
   front: 'https://example.com/branco-frente.jpg', back: null,
 });
+assert.deepEqual(rackPhotos(product, 'Branco'), ['https://example.com/branco-frente.jpg']);
+assert.ok(rackPhotos(product, 'Preto').includes('https://example.com/preto-costas.jpg'));
 assert.equal(rackMedia({ ...product, colorVariants: [], mockups: [], images: ['https://example.com/preto-frente.jpg', 'https://example.com/preto-costas.jpg'] }, 'Branco').front, null);
 assert.equal(rackMedia({ ...product, mockups: [], images: ['/product-visuals/oversized-front-v1.webp'] }, '').front, null);
 assert.equal(rackSlot({ ...product, productType: 'kit' }), null);

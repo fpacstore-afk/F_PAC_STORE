@@ -8,6 +8,16 @@ export type RackCatalogProduct = Product;
 const key = (value: unknown) => String(value || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const isRealPhoto = (url: unknown): url is string => typeof url === 'string' && Boolean(url.trim()) && !/\/product-visuals\/|\/estampas\/logo-fpac/i.test(url);
 
+export function rackPhotos(product: RackCatalogProduct, colorName: string): string[] {
+  const specific = rackColors(product).length > 1 && Boolean(colorName);
+  const matchingVariant = product.colorVariants?.find(item => key(item.name) === key(colorName));
+  const matchingMockups = (product.mockups || []).filter(item => key(item.colorName) === key(colorName));
+  const eligible = specific
+    ? new Set([...(matchingVariant?.images || []), ...matchingMockups.map(item => item.url)].filter(isRealPhoto))
+    : null;
+  return [...new Set(getProductGallery(product, colorName).filter(url => isRealPhoto(url) && (!eligible || eligible.has(url))))];
+}
+
 export function rackSlot(product: RackCatalogProduct): RackSlot | null {
   const kind = getProductVisualKind(product);
   if (product.productType === 'kit' || product.productType === 'accessory' && kind !== 'cap') return null;

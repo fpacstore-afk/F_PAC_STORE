@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Eye, ImageOff, LockKeyhole, RotateCcw, Save, Search, Shirt, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { buildSellableCatalog } from '../../lib/catalogProducts';
-import { rackColors, rackMedia, rackSlot, type RackCatalogProduct, type RackSlot } from '../../lib/virtualRackCatalog';
+import { rackColors, rackMedia, rackPhotos, rackSlot, type RackCatalogProduct, type RackSlot } from '../../lib/virtualRackCatalog';
 import { subscribePublicProductSnapshot } from '../../services/publicProducts';
 import { StorefrontImage } from '../StorefrontImage';
 import { isAdminIdentity } from '../../../shared/adminIdentity';
@@ -15,6 +15,8 @@ const empty: Draft = { top: null, shorts: null, cap: null };
 const slots: RackSlot[] = ['top', 'shorts', 'cap'];
 const labels: Record<RackSlot, string> = { top: 'Peças de cima', shorts: 'Bermudas', cap: 'Bonés' };
 const storageKey = (uid: string) => `fpac:virtual-rack:catalog-v1:${uid}`;
+const mediaKey = (uid: string) => `fpac:virtual-rack:media-v1:${uid}`;
+type PhotoAssignment = Record<string, { front?: string; back?: string }>;
 const normalize = (value: unknown) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const priceLabel = (product: RackCatalogProduct) => {
   const promotional = Number(product.promotionalPrice);
@@ -46,11 +48,14 @@ export default function VirtualRackPrototype() {
   const [hoverBack, setHoverBack] = useState(false);
   const [saved, setSaved] = useState(true);
   const [status, setStatus] = useState('');
+  const [photoAssignments, setPhotoAssignments] = useState<PhotoAssignment>({});
   const galleryRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!owner || !user) return;
     setDraft(readDraft(user.uid));
+    try { setPhotoAssignments(JSON.parse(localStorage.getItem(mediaKey(user.uid)) || '{}')); }
+    catch { setPhotoAssignments({}); }
     setSaved(true);
     return subscribePublicProductSnapshot(snapshot => {
       setProducts(buildSellableCatalog([], snapshot.docs.map(item => ({ ...item.data(), id: item.id }))) as RackCatalogProduct[]);
@@ -65,11 +70,20 @@ export default function VirtualRackPrototype() {
   useEffect(() => { galleryRef.current?.scrollTo({ left: 0 }); setAngle('front'); setHoverBack(false); }, [activeSlot, search]);
 
   const byId = useMemo(() => new Map(products.map(product => [product.id, product])), [products]);
+  const mediaFor = (product: RackCatalogProduct, color: string) => {
+    const original = rackMedia(product, color);
+    const photos = rackPhotos(product, color);
+    const assigned = photoAssignments[`${product.id}|${normalize(color)}`] || {};
+    const front = assigned.front && photos.includes(assigned.front) ? assigned.front : original.front;
+    const back = assigned.back && photos.includes(assigned.back) ? assigned.back : original.back;
+    return { front, back: back !== front ? back : null };
+  };
   const selected = slots.map(slot => ({ slot, choice: draft[slot], product: draft[slot] ? byId.get(draft[slot]!.id) : undefined }));
   const active = selected.find(item => item.slot === activeSlot);
   const activeProduct = active?.product;
   const activeColor = active?.choice?.color || '';
-  const activeMedia = activeProduct ? rackMedia(activeProduct, activeColor) : null;
+  const activeMedia = activeProduct ? mediaFor(activeProduct, activeColor) : null;
+  const activePhotos = activeProduct ? rackPhotos(activeProduct, activeColor) : [];
   const showingBack = Boolean(activeMedia?.back && (angle === 'back' || hoverBack));
   const visible = useMemo(() => products.filter(product => rackSlot(product) === activeSlot &&
     Boolean(rackMedia(product, '').front || rackColors(product).some(color => rackMedia(product, color.name).front)) &&
@@ -97,6 +111,19 @@ export default function VirtualRackPrototype() {
   };
   const changeColor = (name: string) => {
     if (activeProduct) update(activeSlot, { id: activeProduct.id, color: name });
+  };
+  const assignPhoto = (side: Angle, url: string) => {
+    if (!activeProduct || !user) return;
+    const id = `${activeProduct.id}|${normalize(activeColor)}`;
+    const current = photoAssignments[id] || {};
+    const next = { ...photoAssignments, [id]: { ...current, [side]: url } };
+    setPhotoAssignments(next);
+    try {
+      localStorage.setItem(mediaKey(user.uid), JSON.stringify(next));
+      setStatus(`Foto de ${side === 'front' ? 'frente' : 'costas'} definida para esta peça e cor neste navegador.`);
+    } catch { setStatus('A foto foi selecionada nesta sessão, mas não pôde ser salva no navegador.'); }
+    setHoverBack(false);
+    setAngle(side);
   };
   const save = () => {
     if (!user) return;
@@ -166,19 +193,27 @@ export default function VirtualRackPrototype() {
                 <button type="button" aria-pressed={angle === 'front'} onClick={() => setAngle('front')}><Eye size={16} /> Frente</button>
                 <button type="button" aria-pressed={angle === 'back'} disabled={!activeMedia?.back} onClick={() => { setHoverBack(false); setAngle('back'); }}><RotateCcw size={16} /> Costas</button>
               </div>
-              {!activeMedia?.back && <small>Foto das costas ainda não cadastrada para esta cor. Adicione uma imagem marcada “traseira” no catálogo.</small>}
+              {!activeMedia?.back && <small>Foto das costas ainda não identificada. Se ela já estiver na galeria, selecione-a abaixo.</small>}
               {rackColors(activeProduct).length > 0 && <fieldset className="rack-colors"><legend>Cor de {labels[activeSlot].toLowerCase()}</legend><div>{rackColors(activeProduct).map(color => <button type="button" key={color.name} title={rackMedia(activeProduct, color.name).front ? color.name : `${color.name}: foto não cadastrada`} aria-label={color.name} aria-pressed={activeColor === color.name} disabled={!rackMedia(activeProduct, color.name).front} onClick={() => changeColor(color.name)}><span style={{ background: color.hex }} /></button>)}</div><p>{activeColor || 'Foto geral do produto; cores sem foto ficam indisponíveis nesta prévia.'}</p></fieldset>}
               <button type="button" className="rack-remove" onClick={() => update(activeSlot, null)}><X size={15} /> Retirar do look</button>
             </>}
           </div>
         </div>
+        {activeProduct && activePhotos.length > 0 && <div className="rack-photo-setup">
+          <div><strong>Organizar fotos desta peça</strong><p>Identifique a frente e as costas entre as fotos da mesma cor. Esta escolha fica só no seu navegador de teste.</p></div>
+          <div className="rack-photo-options">{activePhotos.map((url, index) => <div className="rack-photo-option" key={url}>
+            <StorefrontImage src={url} sizes="100px" alt={`Foto ${index + 1} de ${activeProduct.name}`} loading="lazy" />
+            <button type="button" aria-pressed={activeMedia?.front === url} onClick={() => assignPhoto('front', url)}>Frente</button>
+            <button type="button" aria-pressed={activeMedia?.back === url} disabled={activeMedia?.front === url} onClick={() => assignPhoto('back', url)}>Costas</button>
+          </div>)}</div>
+        </div>}
       </div>
 
       <aside className="rack-aside">
         <div className="rack-aside-head"><span>03 / SUA COMBINAÇÃO</span><h2>Monte o look</h2><p>Selecione camiseta, bermuda e boné de forma independente.</p></div>
         <div className="rack-look">
           {selected.map(({ slot, choice, product }) => {
-            const media = product ? rackMedia(product, choice?.color || '') : null;
+            const media = product ? mediaFor(product, choice?.color || '') : null;
             return <div className="rack-look-item" key={slot}>
               <button type="button" className="rack-look-choice" onClick={() => chooseSlot(slot)} aria-pressed={activeSlot === slot}>
                 <span className="rack-look-photo">{media?.front && <StorefrontImage src={media.front} sizes="110px" alt="" loading="lazy" />}</span>
@@ -189,7 +224,7 @@ export default function VirtualRackPrototype() {
           })}
         </div>
         <div className="rack-total"><span>{selected.filter(item => item.product).length} peças no look</span><strong>{priced && total > 0 ? total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : 'Preço conforme catálogo'}</strong></div>
-        <p className="rack-media-note">As imagens e os preços vêm do catálogo. Para pendurar uma peça com aparência realista e mostrar as costas, cada cor precisa de fotos próprias recortadas, identificadas como frente e traseira. Até lá, a arara exibe a foto original sem simular estampas ou cabides sobre ela.</p>
+        <p className="rack-media-note">As fotos e preços vêm do catálogo. A escolha de frente e costas fica salva somente neste navegador. Uma peça realmente pendurada exige fotos recortadas da peça com a estampa e cabide em ambas as vistas; a arara mantém a foto original até receber esse material.</p>
         <div className="rack-footer"><button type="button" onClick={reset}><RotateCcw size={16} /> Limpar</button><button type="button" onClick={save}><Save size={16} /> Salvar teste</button></div>
         <p className="rack-status" role="status">{status || (saved ? 'Rascunho salvo apenas neste navegador.' : 'Alterações ainda não salvas.')}</p>
       </aside>
