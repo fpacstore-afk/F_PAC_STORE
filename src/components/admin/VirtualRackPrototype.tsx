@@ -1,246 +1,197 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { RotateCcw, Save, Shirt, LockKeyhole, Eye, EyeOff, ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Eye, ImageOff, LockKeyhole, RotateCcw, Save, Search, Shirt, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { ProductMockupSprite } from '../ProductMockupSprite';
-import type { ProductVisualKind } from '../../lib/productPresentation';
+import { buildSellableCatalog } from '../../lib/catalogProducts';
+import { rackColors, rackMedia, rackSlot, type RackCatalogProduct, type RackSlot } from '../../lib/virtualRackCatalog';
+import { subscribePublicProductSnapshot } from '../../services/publicProducts';
+import { StorefrontImage } from '../StorefrontImage';
 import { isAdminIdentity } from '../../../shared/adminIdentity';
 import './virtualRack.css';
 
-type Piece = 'top' | 'shorts' | 'cap';
-type Color = { name: string; hex: string };
-type RackItem = { enabled: boolean; kind: ProductVisualKind; color: Color; name: string; price: string };
-type RackDraft = { top: RackItem; shorts: RackItem; cap: RackItem; view: 'front' | 'back' };
-
-const colors: Color[] = [
-  { name: 'Preto', hex: '#1c1919' }, { name: 'Off white', hex: '#f8f9f0' },
-  { name: 'Bege', hex: '#dbc096' }, { name: 'Verde militar', hex: '#29351d' },
-  { name: 'Marrom', hex: '#644619' }, { name: 'Azul marinho', hex: '#06213a' },
-];
-const models: { kind: ProductVisualKind; name: string }[] = [
-  { kind: 'oversized', name: 'Camiseta oversized' },
-  { kind: 'traditional', name: 'Camiseta tradicional' },
-  { kind: 'cropped', name: 'Cropped' },
-  { kind: 'regata', name: 'Regata' },
-  { kind: 'hoodie', name: 'Moletom' },
-];
-const initial: RackDraft = {
-  top: { enabled: true, kind: 'oversized', color: colors[0], name: 'Camiseta oversized', price: '' },
-  shorts: { enabled: true, kind: 'shorts', color: colors[0], name: 'Bermuda', price: '' },
-  cap: { enabled: false, kind: 'cap', color: colors[0], name: 'Boné', price: '' },
-  view: 'front',
+type Choice = { id: string; color: string } | null;
+type Draft = Record<RackSlot, Choice>;
+type Angle = 'front' | 'back';
+const empty: Draft = { top: null, shorts: null, cap: null };
+const slots: RackSlot[] = ['top', 'shorts', 'cap'];
+const labels: Record<RackSlot, string> = { top: 'Peças de cima', shorts: 'Bermudas', cap: 'Bonés' };
+const storageKey = (uid: string) => `fpac:virtual-rack:catalog-v1:${uid}`;
+const normalize = (value: unknown) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const priceLabel = (product: RackCatalogProduct) => {
+  const promotional = Number(product.promotionalPrice);
+  const regular = Number(product.price);
+  const value = promotional > 0 && promotional < regular ? promotional : regular;
+  return value > 0 ? value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : 'Consulte o preço';
 };
-
-const storageKey = (uid: string) => `fpac:virtual-rack:prototype:${uid}`;
-const parseDraft = (value: string | null): RackDraft => {
-  if (!value) return initial;
+const readDraft = (uid: string): Draft => {
   try {
-    const candidate = JSON.parse(value);
-    const validItem = (item: any) => item && typeof item.enabled === 'boolean' &&
-      typeof item.name === 'string' && typeof item.price === 'string' &&
-      colors.some(color => color.name === item.color?.name) &&
-      ['oversized', 'traditional', 'cropped', 'regata', 'hoodie', 'shorts', 'cap'].includes(item.kind);
-    if (!validItem(candidate.top) || !validItem(candidate.shorts) || !validItem(candidate.cap)) return initial;
-    if (!models.some(model => model.kind === candidate.top.kind) || candidate.shorts.kind !== 'shorts' || candidate.cap.kind !== 'cap') return initial;
-    return { top: candidate.top, shorts: candidate.shorts, cap: candidate.cap, view: candidate.view === 'back' ? 'back' : 'front' };
-  } catch { return initial; }
+    const parsed = JSON.parse(localStorage.getItem(storageKey(uid)) || '{}');
+    return Object.fromEntries(slots.map(slot => {
+      const value = parsed[slot];
+      return [slot, value && typeof value.id === 'string' && typeof value.color === 'string'
+        ? { id: value.id, color: value.color } : null];
+    })) as Draft;
+  } catch { return { ...empty }; }
 };
-
-const money = (value: string) => {
-  const number = Number(value.replace(',', '.'));
-  return Number.isFinite(number) && number >= 0 ? number : 0;
-};
-
-type GalleryItem = { kind: ProductVisualKind; name: string; piece: Piece };
-const galleryItems: GalleryItem[] = [
-  ...models.map(model => ({ ...model, piece: 'top' as Piece })),
-  { kind: 'shorts', name: 'Bermuda', piece: 'shorts' },
-  { kind: 'cap', name: 'Boné', piece: 'cap' },
-];
-
-function GalleryCard({ item, index, color, selected, onSelect }: {
-  item: GalleryItem; index: number; color: Color; selected: boolean; onSelect: () => void;
-}) {
-  const [flipped, setFlipped] = useState(false);
-  return <article className={`rack-gallery-card ${flipped ? 'is-flipped' : ''} ${selected ? 'is-selected' : ''}`}
-    style={{ animationDelay: `${index * 65}ms` }}>
-    <svg className="rack-gallery-hanger" viewBox="0 0 160 100" aria-hidden="true">
-      <path d="M78 32c-9-3-10-15-2-20 8-5 19 1 18 10-1 5-4 8-9 11v8" />
-      <path d="M80 40 12 78c-8 5-4 12 5 12h126c9 0 13-7 5-12L80 40Z" />
-      <path d="M18 85h124" />
-    </svg>
-    <div className="rack-gallery-image" role="img" aria-label={`${item.name}, ${color.name}. Frente inicialmente; costas ao passar o mouse ou tocar em Ver costas.`}>
-      <ProductMockupSprite kind={item.kind} tone={color.hex} view="front" className="rack-gallery-face rack-gallery-front" />
-      <ProductMockupSprite kind={item.kind} tone={color.hex} view="back" className="rack-gallery-face rack-gallery-back" />
-      <span className="rack-gallery-angle rack-gallery-angle-front">FRENTE</span>
-      <span className="rack-gallery-angle rack-gallery-angle-back">COSTAS</span>
-    </div>
-    <div className="rack-gallery-meta">
-      <span>{String(index + 1).padStart(2, '0')} / {item.piece === 'top' ? 'PEÇA DE CIMA' : item.piece === 'shorts' ? 'INFERIOR' : 'ACESSÓRIO'}</span>
-      <strong>{item.name}</strong><small>{color.name}</small>
-      <div className="rack-gallery-actions">
-        <button type="button" className="rack-flip-button" onClick={() => setFlipped(value => !value)}
-          aria-label={`${flipped ? 'Ver frente' : 'Ver costas'} de ${item.name} ${color.name}`}>{flipped ? 'Ver frente' : 'Ver costas'}</button>
-        <button type="button" className="rack-select-button" aria-pressed={selected} onClick={onSelect}>
-          {selected ? '✓ No look' : '+ Usar no look'}
-        </button>
-      </div>
-    </div>
-  </article>;
-}
 
 export default function VirtualRackPrototype() {
-  const { user, loading } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const owner = Boolean(user && isAdminIdentity(user) && user.email?.trim().toLowerCase() === 'fpacstore@gmail.com' && user.emailVerified);
-  const [draft, setDraft] = useState<RackDraft>(initial);
+  const [products, setProducts] = useState<RackCatalogProduct[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [draft, setDraft] = useState<Draft>({ ...empty });
+  const [activeSlot, setActiveSlot] = useState<RackSlot>('top');
+  const [search, setSearch] = useState('');
+  const [angle, setAngle] = useState<Angle>('front');
+  const [hoverBack, setHoverBack] = useState(false);
   const [saved, setSaved] = useState(true);
-  const [message, setMessage] = useState('');
-  const [selectedKind, setSelectedKind] = useState<ProductVisualKind>('oversized');
+  const [status, setStatus] = useState('');
   const galleryRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!owner || !user) return;
-    try {
-      const nextDraft = parseDraft(localStorage.getItem(storageKey(user.uid)));
-      setDraft(nextDraft);
-      setSelectedKind(nextDraft.top.kind);
-    }
-    catch { setDraft(initial); }
+    setDraft(readDraft(user.uid));
     setSaved(true);
+    return subscribePublicProductSnapshot(snapshot => {
+      setProducts(buildSellableCatalog([], snapshot.docs.map(item => ({ ...item.data(), id: item.id }))) as RackCatalogProduct[]);
+      setLoading(false);
+      setError('');
+    }, () => {
+      setError('Não foi possível carregar o catálogo agora. Atualize a página para tentar novamente.');
+      setLoading(false);
+    });
   }, [owner, user?.uid]);
 
-  useEffect(() => { galleryRef.current?.scrollTo({ left: 0, behavior: 'smooth' }); }, [selectedKind]);
+  useEffect(() => { galleryRef.current?.scrollTo({ left: 0 }); setAngle('front'); setHoverBack(false); }, [activeSlot, search]);
 
-  const update = (piece: Piece, changes: Partial<RackItem>) => {
-    setDraft(previous => ({ ...previous, [piece]: { ...previous[piece], ...changes } }));
+  const byId = useMemo(() => new Map(products.map(product => [product.id, product])), [products]);
+  const selected = slots.map(slot => ({ slot, choice: draft[slot], product: draft[slot] ? byId.get(draft[slot]!.id) : undefined }));
+  const active = selected.find(item => item.slot === activeSlot);
+  const activeProduct = active?.product;
+  const activeColor = active?.choice?.color || '';
+  const activeMedia = activeProduct ? rackMedia(activeProduct, activeColor) : null;
+  const showingBack = Boolean(activeMedia?.back && (angle === 'back' || hoverBack));
+  const visible = useMemo(() => products.filter(product => rackSlot(product) === activeSlot &&
+    Boolean(rackMedia(product, '').front || rackColors(product).some(color => rackMedia(product, color.name).front)) &&
+    normalize([product.name, product.sku, product.description].join(' ')).includes(normalize(search.trim()))), [products, activeSlot, search]);
+  const total = selected.reduce((sum, { product }) => {
+    if (!product) return sum;
+    const regular = Number(product.price);
+    const promo = Number(product.promotionalPrice);
+    return sum + (promo > 0 && promo < regular ? promo : regular > 0 ? regular : 0);
+  }, 0);
+  const priced = selected.filter(item => item.product).every(item => Number(item.product?.price) > 0);
+
+  const update = (slot: RackSlot, choice: Choice) => {
+    setDraft(previous => ({ ...previous, [slot]: choice }));
     setSaved(false);
-    setMessage('');
+    setStatus('');
+    setAngle('front');
+    setHoverBack(false);
   };
-  const setView = (view: RackDraft['view']) => {
-    setDraft(previous => ({ ...previous, view }));
-    setSaved(false);
-    setMessage('');
+  const choose = (product: RackCatalogProduct) => {
+    const current = draft[activeSlot];
+    const colors = rackColors(product);
+    const color = current?.id === product.id ? current.color : colors.find(item => rackMedia(product, item.name).front)?.name || '';
+    update(activeSlot, { id: product.id, color });
   };
-  const preset = (name: 'duo' | 'trio' | 'solo') => {
-    setDraft(previous => ({ ...previous,
-      top: { ...previous.top, enabled: true },
-      shorts: { ...previous.shorts, enabled: name !== 'solo' },
-      cap: { ...previous.cap, enabled: name === 'trio' },
-    }));
-    setSaved(false);
-    setMessage('');
+  const changeColor = (name: string) => {
+    if (activeProduct) update(activeSlot, { id: activeProduct.id, color: name });
   };
   const save = () => {
     if (!user) return;
     try {
       localStorage.setItem(storageKey(user.uid), JSON.stringify(draft));
       setSaved(true);
-      setMessage('Rascunho salvo neste navegador. Nenhum produto ou pedido foi alterado.');
-    } catch { setMessage('Não foi possível salvar neste navegador. As escolhas continuam abertas nesta sessão.'); }
+      setStatus('Look salvo neste navegador. O catálogo e os pedidos não foram alterados.');
+    } catch { setStatus('Não foi possível salvar neste navegador. Suas escolhas continuam nesta sessão.'); }
   };
   const reset = () => {
-    setDraft(initial);
-    setSelectedKind(initial.top.kind);
+    setDraft({ ...empty });
+    setAngle('front');
     setSaved(false);
-    setMessage('Combinação inicial restaurada. Salve para substituir seu rascunho neste navegador.');
+    setStatus('Look limpo. Salve para substituir o rascunho anterior.');
   };
-  const active = useMemo(() => (['top', 'shorts', 'cap'] as Piece[]).filter(piece => draft[piece].enabled), [draft]);
-  const hasAllPrices = active.every(piece => draft[piece].price.trim() !== '');
-  const total = active.reduce((sum, piece) => sum + money(draft[piece].price), 0);
-  const selectedModel = galleryItems.find(item => item.kind === selectedKind) || galleryItems[0];
+  const chooseSlot = (slot: RackSlot) => { setActiveSlot(slot); setSearch(''); };
 
-  if (loading) return <p role="status" className="p-10 text-center">Verificando acesso à arara virtual...</p>;
-  if (!owner) return <div className="rack-denied"><LockKeyhole aria-hidden="true" /><h2>Acesso restrito</h2><p>Esta página de teste está disponível apenas para a conta proprietária da F PAC STORE.</p></div>;
+  if (authLoading) return <p role="status" className="rack-loading">Verificando acesso...</p>;
+  if (!owner) return <div className="rack-denied"><LockKeyhole /><h2>Acesso restrito</h2><p>Esta página de teste é exclusiva da conta proprietária.</p></div>;
 
   return <section className="rack-prototype" aria-labelledby="rack-title">
     <header className="rack-header">
-      <div><span className="rack-kicker"><LockKeyhole size={15} /> LABORATÓRIO PRIVADO · PROTÓTIPO</span>
+      <div><span className="rack-kicker"><LockKeyhole size={14} /> ESTÚDIO PRIVADO / TESTE</span>
         <h1 id="rack-title">Arara <em>virtual.</em></h1>
-        <p>Monte e teste combinações com as imagens de referência da F PAC. Esta prévia não está visível aos clientes.</p>
-      </div>
-      <div className="rack-header-actions"><span className="rack-private">● Somente gestão</span><button type="button" onClick={save}><Save size={17} /> Salvar rascunho</button></div>
+        <p>Explore produtos reais do catálogo e monte uma combinação. Esta página não está visível aos clientes.</p></div>
+      <button type="button" className="rack-save" onClick={save}><Save size={16} /> Salvar teste</button>
     </header>
 
-    <div className="rack-layout">
-      <div className="rack-stage" aria-label="Arara virtual de modelos">
-        <div className="rack-stage-top"><span>F PAC / LOOK STUDIO</span><span>PRÉVIA ILUSTRATIVA</span></div>
-        <div className="rack-stage-intro"><div><span>01 / EXPLORE</span><h2>Veja a frente. <em>Descubra as costas.</em></h2>
-          <p>Escolha uma peça abaixo e explore suas cores. Passe o mouse para virar ou toque em "Ver costas".</p></div>
-          <div className="rack-gallery-nav" role="group" aria-label="Navegar pela arara">
-            <button type="button" aria-label="Peças anteriores" onClick={() => galleryRef.current?.scrollBy({ left: -280, behavior: 'smooth' })}><ArrowLeft size={19} /></button>
-            <button type="button" aria-label="Próximas peças" onClick={() => galleryRef.current?.scrollBy({ left: 280, behavior: 'smooth' })}><ArrowRight size={19} /></button>
-          </div>
+    <div className="rack-workspace">
+      <div className="rack-main">
+        <div className="rack-section-heading"><div><span>01 / EXPLORE O CATÁLOGO</span><h2>Escolha uma peça</h2><p>Selecione o tipo, busque o produto e veja suas fotos cadastradas.</p></div><Shirt aria-hidden="true" /></div>
+        <div className="rack-tabs" role="group" aria-label="Tipo de peça">
+          {slots.map(slot => <button type="button" key={slot} aria-pressed={activeSlot === slot} onClick={() => chooseSlot(slot)}>{labels[slot]} {draft[slot] && <span aria-label="selecionado">●</span>}</button>)}
         </div>
-        <div className="rack-rail" aria-hidden="true" />
-        <div className="rack-gallery" ref={galleryRef} aria-label={`Variações de cor de ${selectedModel.name}`}>
-          {colors.map((color, index) => <GalleryCard key={`${selectedKind}-${color.name}`} item={selectedModel} index={index}
-            color={color}
-            selected={draft[selectedModel.piece].enabled && draft[selectedModel.piece].kind === selectedKind && draft[selectedModel.piece].color.name === color.name}
-            onSelect={() => {
-              update(selectedModel.piece, { kind: selectedKind, name: selectedModel.name, color, enabled: true });
-            }} />)}
-        </div>
-        <div className="rack-stage-bottom"><span>DESLIZE PARA VER MAIS CORES →</span><span>F PAC STORE ©</span></div>
-        <div className="rack-product-picker">
-          <strong>02 / ESCOLHA A PEÇA</strong>
-          <div className="rack-product-options" role="group" aria-label="Produto exibido na arara">
-            {galleryItems.map(item => <button type="button" key={item.kind}
-              aria-pressed={selectedKind === item.kind} onClick={() => setSelectedKind(item.kind)}>{item.name}</button>)}
+        <label className="rack-search"><Search size={18} /><span className="sr-only">Buscar produto</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar nome, estampa ou código..." />{search && <button type="button" onClick={() => setSearch('')} aria-label="Limpar busca"><X size={16} /></button>}</label>
+        {loading ? <p role="status" className="rack-empty">Carregando produtos do catálogo...</p> :
+          error ? <p role="alert" className="rack-empty">{error}</p> :
+          visible.length === 0 ? <p className="rack-empty">Nenhum produto com foto real encontrado nesta seleção. Confira as fotos cadastradas no catálogo.</p> :
+          <><div className="rack-list-head"><strong>{visible.length} {visible.length === 1 ? 'produto' : 'produtos'}</strong><span>Deslize para ver mais →</span></div>
+            <div className="rack-gallery-wrap"><button type="button" className="rack-nav" aria-label="Produtos anteriores" onClick={() => galleryRef.current?.scrollBy({ left: -360, behavior: 'smooth' })}><ArrowLeft /></button>
+              <div className="rack-gallery" ref={galleryRef}>
+                {visible.map(product => {
+                  const colors = rackColors(product);
+                  const chosen = draft[activeSlot]?.id === product.id;
+                  const color = chosen ? draft[activeSlot]?.color || '' : colors.find(item => rackMedia(product, item.name).front)?.name || '';
+                  const media = rackMedia(product, color);
+                  const photo = media.front || rackMedia(product, '').front;
+                  return <button type="button" className="rack-product" key={product.id} aria-pressed={chosen} onClick={() => choose(product)}>
+                    <span className="rack-product-photo">{photo ? <StorefrontImage src={photo} sizes="(max-width: 600px) 58vw, 220px" alt={product.name} loading="lazy" /> : <ImageOff />}<span className="rack-product-marker">{chosen ? 'NO LOOK' : 'VER PEÇA'}</span></span>
+                    <span className="rack-product-name">{product.name}</span>
+                    <span className="rack-product-foot"><span>{color || 'Foto do catálogo'}</span><strong>{priceLabel(product)}</strong></span>
+                  </button>;
+                })}
+              </div><button type="button" className="rack-nav" aria-label="Próximos produtos" onClick={() => galleryRef.current?.scrollBy({ left: 360, behavior: 'smooth' })}><ArrowRight /></button>
+            </div></>}
+
+        <div className="rack-section-heading rack-second-heading"><div><span>02 / CONFIRA A PEÇA</span><h2>{activeProduct?.name || 'Sua próxima escolha'}</h2><p>{activeProduct ? 'Cor e vista são controles da peça selecionada.' : 'Escolha um produto acima para ver as fotos e cores disponíveis.'}</p></div></div>
+        <div className="rack-showcase">
+          <div className="rack-showcase-image" onMouseEnter={() => setHoverBack(true)} onMouseLeave={() => setHoverBack(false)}>
+            {activeProduct && activeMedia?.front ? <StorefrontImage key={showingBack ? activeMedia.back || '' : activeMedia.front} className="rack-photo-transition" src={showingBack ? activeMedia.back || activeMedia.front : activeMedia.front} sizes="(max-width: 700px) 90vw, 570px" alt={`${activeProduct.name}, ${activeColor || 'cor padrão'}, ${showingBack ? 'costas' : 'frente'}`} /> : <div className="rack-image-empty"><Shirt size={48} /><span>{activeProduct ? 'Foto desta cor não cadastrada' : 'Selecione uma peça do catálogo'}</span></div>}
+            {activeProduct && <span className="rack-angle-label">{showingBack ? 'COSTAS' : 'FRENTE'}</span>}
           </div>
-          <fieldset className="rack-picker-colors"><legend>Cor de {selectedModel.name} no look</legend>
-            <div>{colors.map(color => <button key={color.name} type="button"
-              aria-label={`${selectedModel.name}: ${color.name}`}
-              aria-pressed={draft[selectedModel.piece].kind === selectedKind && draft[selectedModel.piece].color.name === color.name && draft[selectedModel.piece].enabled}
-              title={color.name} onClick={() => update(selectedModel.piece, { kind: selectedKind, name: selectedModel.name, color, enabled: true })}
-              style={{ background: color.hex }} />)}</div>
-          </fieldset>
-          <p>Cada cor altera apenas esta peça. Camiseta, bermuda e boné mantêm escolhas independentes.</p>
+          <div className="rack-showcase-controls">
+            <strong>{activeProduct?.name || labels[activeSlot]}</strong>
+            {activeProduct && <><span className="rack-showcase-price">{priceLabel(activeProduct)}</span>
+              <div className="rack-angle-controls" role="group" aria-label="Vista da peça">
+                <button type="button" aria-pressed={angle === 'front'} onClick={() => setAngle('front')}><Eye size={16} /> Frente</button>
+                <button type="button" aria-pressed={angle === 'back'} disabled={!activeMedia?.back} onClick={() => { setHoverBack(false); setAngle('back'); }}><RotateCcw size={16} /> Costas</button>
+              </div>
+              {!activeMedia?.back && <small>Foto das costas ainda não cadastrada para esta cor. Adicione uma imagem marcada “traseira” no catálogo.</small>}
+              {rackColors(activeProduct).length > 0 && <fieldset className="rack-colors"><legend>Cor de {labels[activeSlot].toLowerCase()}</legend><div>{rackColors(activeProduct).map(color => <button type="button" key={color.name} title={rackMedia(activeProduct, color.name).front ? color.name : `${color.name}: foto não cadastrada`} aria-label={color.name} aria-pressed={activeColor === color.name} disabled={!rackMedia(activeProduct, color.name).front} onClick={() => changeColor(color.name)}><span style={{ background: color.hex }} /></button>)}</div><p>{activeColor || 'Foto geral do produto; cores sem foto ficam indisponíveis nesta prévia.'}</p></fieldset>}
+              <button type="button" className="rack-remove" onClick={() => update(activeSlot, null)}><X size={15} /> Retirar do look</button>
+            </>}
+          </div>
         </div>
       </div>
 
-      <aside className="rack-panel" aria-label="Controles da arara virtual">
-        <div className="rack-panel-head"><span>ESTÚDIO DE COMBINAÇÕES</span><h2>Monte o look</h2><p>Experimente modelos, cores e itens antes de lançar esta experiência para a loja.</p></div>
-        <div className="rack-presets" role="group" aria-label="Combinações rápidas">
-          <button type="button" onClick={() => preset('solo')} aria-pressed={active.length === 1}>Só blusa</button>
-          <button type="button" onClick={() => preset('duo')} aria-pressed={draft.shorts.enabled && !draft.cap.enabled}>Blusa + bermuda</button>
-          <button type="button" onClick={() => preset('trio')} aria-pressed={draft.shorts.enabled && draft.cap.enabled}>Look completo</button>
+      <aside className="rack-aside">
+        <div className="rack-aside-head"><span>03 / SUA COMBINAÇÃO</span><h2>Monte o look</h2><p>Selecione camiseta, bermuda e boné de forma independente.</p></div>
+        <div className="rack-look">
+          {selected.map(({ slot, choice, product }) => {
+            const media = product ? rackMedia(product, choice?.color || '') : null;
+            return <div className="rack-look-item" key={slot}>
+              <button type="button" className="rack-look-choice" onClick={() => chooseSlot(slot)} aria-pressed={activeSlot === slot}>
+                <span className="rack-look-photo">{media?.front && <StorefrontImage src={media.front} sizes="110px" alt="" loading="lazy" />}</span>
+                <span><small>{labels[slot]}</small><strong>{product?.name || 'Escolher produto'}</strong>{product && <em>{choice?.color || 'Foto padrão'} · {priceLabel(product)}</em>}</span>
+              </button>
+              {product && <button type="button" className="rack-look-remove" onClick={() => update(slot, null)} aria-label={`Retirar ${product.name}`}><X size={16} /></button>}
+            </div>;
+          })}
         </div>
-        <div className="rack-view" role="group" aria-label="Ângulo de visualização">
-          <button type="button" onClick={() => setView('front')} aria-pressed={draft.view === 'front'}><Eye size={16} /> Frente</button>
-          <button type="button" onClick={() => setView('back')} aria-pressed={draft.view === 'back'}><EyeOff size={16} /> Costas</button>
-        </div>
-
-        <div className="rack-composition" aria-label="Look selecionado">
-          <strong>SEU LOOK EM TESTE</strong>
-          <div className="rack-composition-pieces">
-            {active.map(piece => <button type="button" key={piece} className="rack-composition-piece"
-              aria-pressed={selectedKind === draft[piece].kind} onClick={() => setSelectedKind(draft[piece].kind)}>
-              <ProductMockupSprite kind={draft[piece].kind} tone={draft[piece].color.hex} view={draft.view}
-                className="rack-composition-image" label={`${draft[piece].name}, vista ${draft.view === 'front' ? 'frontal' : 'traseira'}`} />
-              <span>{draft[piece].name}</span>
-            </button>)}
-          </div>
-        </div>
-
-        {(['top', 'shorts', 'cap'] as Piece[]).map((piece, index) => <div className="rack-editor" key={piece}>
-          <div className="rack-editor-title"><span>{String(index + 1).padStart(2, '0')}</span><h3>{piece === 'top' ? 'Peça de cima' : piece === 'shorts' ? 'Bermuda' : 'Boné'}</h3>
-            {piece !== 'top' && <label className="rack-switch"><input type="checkbox" checked={draft[piece].enabled} onChange={event => update(piece, { enabled: event.target.checked })} /> Incluir</label>}
-          </div>
-          {(piece === 'top' || draft[piece].enabled) && <div className="rack-editor-body">
-            {piece === 'top' && <label>Modelo<select value={draft.top.kind} onChange={event => {
-              const kind = event.target.value as ProductVisualKind;
-              update('top', { kind, name: models.find(model => model.kind === kind)?.name || '' });
-              setSelectedKind(kind);
-            }}>{models.map(model => <option value={model.kind} key={model.kind}>{model.name}</option>)}</select></label>}
-            <label>Nome para este teste<input maxLength={60} value={draft[piece].name} onChange={event => update(piece, { name: event.target.value })} /></label>
-            <fieldset className="rack-colors"><legend>Cor da peça</legend><div>{colors.map(color => <button key={color.name} type="button" className={draft[piece].color.name === color.name ? 'selected' : ''} aria-label={`${piece}: ${color.name}`} aria-pressed={draft[piece].color.name === color.name} title={color.name} onClick={() => update(piece, { color })}><span style={{ background: color.hex }} /></button>)}</div><small>{draft[piece].color.name}</small></fieldset>
-            <label>Preço ilustrativo (opcional)<span className="rack-price-field"><span>R$</span><input type="text" inputMode="decimal" placeholder="Deixar em branco" value={draft[piece].price} onChange={event => update(piece, { price: event.target.value.replace(/[^\d,.]/g, '').slice(0, 12) })} /></span></label>
-          </div>}
-        </div>)}
-
-        <div className="rack-total"><span>{active.map(piece => draft[piece].name || 'Peça').join(' + ')} · {active.length} {active.length === 1 ? 'peça selecionada' : 'peças selecionadas'}</span><strong>{hasAllPrices ? total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : 'Preço a definir'}</strong></div>
-        <p className="rack-note"><Shirt size={16} /> Fotos genéricas de referência. Cor simulada digitalmente; preço, estoque e disponibilidade ainda não estão conectados ao catálogo.</p>
-        <div className="rack-footer"><button type="button" onClick={reset}><RotateCcw size={16} /> Reiniciar</button><button type="button" onClick={save}><Save size={16} /> Salvar teste</button></div>
-        <p role="status" className="rack-status">{message || (saved ? 'Rascunho salvo localmente neste navegador.' : 'Alterações ainda não salvas.')}</p>
+        <div className="rack-total"><span>{selected.filter(item => item.product).length} peças no look</span><strong>{priced && total > 0 ? total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : 'Preço conforme catálogo'}</strong></div>
+        <p className="rack-media-note">As imagens e os preços vêm do catálogo. Para pendurar uma peça com aparência realista e mostrar as costas, cada cor precisa de fotos próprias recortadas, identificadas como frente e traseira. Até lá, a arara exibe a foto original sem simular estampas ou cabides sobre ela.</p>
+        <div className="rack-footer"><button type="button" onClick={reset}><RotateCcw size={16} /> Limpar</button><button type="button" onClick={save}><Save size={16} /> Salvar teste</button></div>
+        <p className="rack-status" role="status">{status || (saved ? 'Rascunho salvo apenas neste navegador.' : 'Alterações ainda não salvas.')}</p>
       </aside>
     </div>
   </section>;
