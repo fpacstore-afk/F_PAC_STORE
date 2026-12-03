@@ -1054,7 +1054,7 @@ export function AdminFinancial({ initialSubTab = 'dashboard', selectedOrderId }:
   };
 
   // Download tabular structure as CSV helper for standard sheets import
-  const handleDownloadCSV = (type: 'orders' | 'receipts' | 'expenses' | 'products' | 'cashflow' | 'legacy_sales' | 'traffic') => {
+  const handleDownloadCSV = async (type: 'orders' | 'receipts' | 'expenses' | 'products' | 'cashflow' | 'legacy_sales' | 'traffic' | 'suppliers') => {
     if (!isAdmin || !showFinancialValues || loading || dataError || privateCostsLoading || privateCostsError) {
       toast.error('Exiba os valores e aguarde o carregamento completo dos dados antes de exportar.');
       return;
@@ -1063,7 +1063,7 @@ export function AdminFinancial({ initialSubTab = 'dashboard', selectedOrderId }:
     let rows = '';
 
     if (type === 'orders') {
-      headers = 'Pedido ID;Data da venda;Cliente;Método;Total (R$);Status;Recebido (R$);Estornado (R$);Taxa calculada (R$);Custo calculado (R$);Custo estimado;Frete calculado (R$);Resultado estimado (R$)\n';
+      headers = 'Pedido ID;Data da venda;Cliente;Método;Total (R$);Status;Recebido (R$);Estornado (R$);Taxa calculada (R$);Custo calculado (R$);Custo estimado;Frete calculado (R$);Resultado estimado (R$);Custos históricos dos itens (JSON)\n';
       rows = filteredOrders.map(o => {
         const calc = calculateFeesAndMargins(o);
         const date = orderSaleDateKey(o);
@@ -1073,7 +1073,13 @@ export function AdminFinancial({ initialSubTab = 'dashboard', selectedOrderId }:
           getOrderPaidAmount(o).toFixed(2), getOrderRefundedAmount(o).toFixed(2),
           calc.gatewayFee.toFixed(2), calc.cogs.toFixed(2),
           financialCsvCell(calc.isCostEstimated ? 'Sim / conferir' : 'Não / verificar cobertura'),
-          calc.shippingCost.toFixed(2), calc.netProfit.toFixed(2)
+          calc.shippingCost.toFixed(2), calc.netProfit.toFixed(2),
+          financialCsvCell(JSON.stringify((Array.isArray(o.items) ? o.items : []).map((item: any) => ({
+            productId: item.productId || item.id || item.slug, quantity: item.quantity,
+            unitCostSnapshot: item.unitCostSnapshot ?? null,
+            totalCostSnapshot: item.totalCostSnapshot ?? null,
+            costCoverage: item.costCoverage ?? null
+          }))))
         ].join(';');
       }).join('\n');
     } else if (type === 'receipts') {
@@ -1108,6 +1114,20 @@ export function AdminFinancial({ initialSubTab = 'dashboard', selectedOrderId }:
       rows = filteredLegacySales.map(c => [c.id, 'financial_cashflow', financialDateKey(c.date || c.createdAt),
         c.description, Number(c.amount).toFixed(2), c.status, 'Histórico: não somar novamente aos pedidos']
         .map(financialCsvCell).join(';')).join('\n');
+    } else if (type === 'suppliers') {
+      try {
+        const response = await authenticatedFetch('/api/admin/financial/suppliers');
+        if (!response.ok) throw new Error('Não foi possível acessar os fornecedores.');
+        const data = await response.json();
+        if (!data.success || !Array.isArray(data.suppliers)) throw new Error('Resposta inválida dos fornecedores.');
+        headers = 'ID fornecedor;Nome;Razão social;Documento;Categoria;Ativo;Contato;Email;Telefone\n';
+        rows = data.suppliers.map((supplier: any) => [supplier.id, supplier.name, supplier.legalName,
+          supplier.document, supplier.category, supplier.active === false ? 'Não' : 'Sim',
+          supplier.contactName, supplier.email, supplier.phone].map(financialCsvCell).join(';')).join('\n');
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : 'Falha ao exportar fornecedores.');
+        return;
+      }
     } else if (type === 'traffic') {
       headers = 'ID;Data;Campanha;Investimento;Cliques;Conversões Informadas;ROAS Estimado;Receita Estimada Menos Anúncios\n';
       rows = trafficStats.campaigns.map(c => [companyMovementExportId(c), c.date, c.campaignName,
@@ -1166,6 +1186,7 @@ export function AdminFinancial({ initialSubTab = 'dashboard', selectedOrderId }:
                   ['orders', 'Pedidos'], ['receipts', 'Recebimentos e estornos'],
                   ['cashflow', 'Movimentações da empresa'], ['legacy_sales', 'Vendas antigas (conferência)'],
                   ['expenses', 'Despesas e investimentos'], ['products', 'Produtos e custos'],
+                  ['suppliers', 'Fornecedores'],
                   ['traffic', 'Tráfego pago']
                 ] as const).map(([type, label]) => <button key={type} type="button"
                   disabled={!showFinancialValues || loading || !!dataError || privateCostsLoading || !!privateCostsError}
