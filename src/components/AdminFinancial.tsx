@@ -1152,7 +1152,8 @@ export function AdminFinancial({ initialSubTab = 'dashboard', selectedOrderId }:
     const url = URL.createObjectURL(csvContent);
     const link = document.createElement("a");
     link.href = url;
-    const suffix = analysisRange ? `${analysisRange.start}_${analysisRange.end}` : 'todos';
+    const suffix = ['suppliers', 'products'].includes(type) ? 'cadastro_atual'
+      : analysisRange ? `${analysisRange.start}_${analysisRange.end}` : 'todos';
     link.setAttribute("download", `fpac_financeiro_${type}_${suffix}.csv`);
     document.body.appendChild(link);
     link.click();
