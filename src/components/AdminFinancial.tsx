@@ -6,11 +6,11 @@ import { FinancialPeriodPicker } from './admin/FinancialPeriodPicker';
 import { useSearchParams } from 'react-router-dom';
 import { CompanyCashRegister } from './admin/financial/CompanyCashRegister';
 import { isAdminIdentity } from '../../shared/adminIdentity';
-import { companyMovements, companyMovementExportId } from '../../shared/companyMovements';
+import { companyMovements, companyExpenses, companyMovementExportId } from '../../shared/companyMovements';
 import { isOwnerWithdrawal } from '../../shared/ownerWithdrawals';
 import { ProductRow } from './admin/financial/ProductCostRow';
 import { APPS_SCRIPT_PROMPT } from '../data/sheetsIntegrationScript';
-import { summarizeReceipts, receiptPeriodRange } from '../../shared/financialReceipts';
+import { summarizeReceipts, receiptPeriodRange, orderReceiptHistory } from '../../shared/financialReceipts';
 import { classifyCommercialSale, confirmedSalesAmount, dateMatchesRange, estimateCampaignPerformance } from '../../shared/financialDashboard';
 import { financialDateKey, isActiveFinancialRecord, orderSaleDateKey } from '../../shared/cashFlow';
 import { isSalesCashFlowEntry, SALES_MOVEMENT_MESSAGE } from '../../shared/financialMovementScope';
@@ -85,6 +85,8 @@ interface CashFlowEntry {
   type: 'in' | 'out';
   category: string;
   date: string;
+  createdAt?: unknown;
+  status?: string;
 }
 
 interface TrafficCamp {
@@ -175,7 +177,7 @@ export function AdminFinancial({ initialSubTab = 'dashboard', selectedOrderId }:
   const [orders, setOrders] = useState<any[]>([]);
   const cashRegisterRevision = useMemo(() => ({}), [orders, cashflow, investments, traffic]);
   const [rawProducts, setRawProducts] = useState<any[]>([]);
-  const { costsByProductId } = usePrivateProductCosts();
+  const { costsByProductId, loading: privateCostsLoading, error: privateCostsError } = usePrivateProductCosts();
   const products = useMemo(
     () => mergeProductsWithPrivateCosts(rawProducts, costsByProductId),
     [rawProducts, costsByProductId]
@@ -1052,41 +1054,77 @@ export function AdminFinancial({ initialSubTab = 'dashboard', selectedOrderId }:
   };
 
   // Download tabular structure as CSV helper for standard sheets import
-  const handleDownloadCSV = (type: 'orders' | 'products' | 'cashflow' | 'traffic') => {
+  const handleDownloadCSV = (type: 'orders' | 'receipts' | 'expenses' | 'products' | 'cashflow' | 'legacy_sales' | 'traffic') => {
+    if (!isAdmin || !showFinancialValues || loading || dataError || privateCostsLoading || privateCostsError) {
+      toast.error('Exiba os valores e aguarde o carregamento completo dos dados antes de exportar.');
+      return;
+    }
     let headers = '';
     let rows = '';
 
     if (type === 'orders') {
-      headers = 'Pedido ID;Data da venda;Cliente;Método;Total (R$);Status;Gateway Pago;Custo Produto;Frete Pago;Lucro Líquido (R$)\n';
+      headers = 'Pedido ID;Data da venda;Cliente;Método;Total (R$);Status;Recebido (R$);Estornado (R$);Taxa calculada (R$);Custo calculado (R$);Custo estimado;Frete calculado (R$);Resultado estimado (R$)\n';
       rows = filteredOrders.map(o => {
         const calc = calculateFeesAndMargins(o);
         const date = orderSaleDateKey(o);
         return [
           ...[o.id, date, o.customerName, o.paymentMethod].map(financialCsvCell),
           getOrderTotal(o).toFixed(2), financialCsvCell(o.status),
-          calc.gatewayFee.toFixed(2), calc.cogs.toFixed(2), calc.shippingCost.toFixed(2), calc.netProfit.toFixed(2)
+          getOrderPaidAmount(o).toFixed(2), getOrderRefundedAmount(o).toFixed(2),
+          calc.gatewayFee.toFixed(2), calc.cogs.toFixed(2),
+          financialCsvCell(calc.isCostEstimated ? 'Sim / conferir' : 'Não / verificar cobertura'),
+          calc.shippingCost.toFixed(2), calc.netProfit.toFixed(2)
         ].join(';');
       }).join('\n');
+    } else if (type === 'receipts') {
+      headers = 'Pedido ID;Data da venda;Recebido no período (R$);Estornado no período (R$);Líquido no período (R$);Recebido sem data (R$);Estornado sem data (R$);Histórico conflitante\n';
+      rows = orders.map(o => {
+        const receipt = summarizeReceipts([o], analysisRange);
+        const history = orderReceiptHistory(o);
+        return [o.id, orderSaleDateKey(o), receipt.received.toFixed(2), receipt.refunded.toFixed(2),
+          receipt.netReceived.toFixed(2), history.incoming.undated.toFixed(2),
+          history.outgoing.undated.toFixed(2), history.conflict ? 'Sim' : 'Não'].map(financialCsvCell).join(';');
+      }).filter(row => row).join('\n');
+    } else if (type === 'expenses') {
+      headers = 'ID original;Coleção;Data;Descrição;Categoria;Valor (R$);Referência de origem;Status\n';
+      rows = companyExpenses(cashflow, investments, traffic)
+        .filter(c => dateMatchesRange(c.date || c.createdAt, analysisRange))
+        .map(c => [c.id, c.recordSource, financialDateKey(c.date || c.createdAt), c.description, c.category,
+          Number(c.amount).toFixed(2), c.sourceReferenceId, c.status].map(financialCsvCell).join(';')).join('\n');
     } else if (type === 'products') {
-      headers = 'SKU;Nome;Estoque;Preço Venda (R$);Custo Unitário (R$);Vendidos;Receita Líquida Recebida;Lucro Acumulado;Margem (%)\n';
-      rows = productFinancialStats.list.map(p => `${p.slug};${p.name};${p.stock};${p.price.toFixed(2)};${p.cost.toFixed(2)};${p.soldCount};${p.totalFaturamento.toFixed(2)};${p.totalProfit.toFixed(2)};${p.margin.toFixed(1)}`).join('\n');
+      headers = 'ID produto;SKU;Nome;Preço atual (R$);Custo cadastrado (R$);Origem custo;Cobertura custo;Vendas em unidades no período;Receita dos itens no período (R$)\n';
+      rows = productFinancialStats.list.map(p => [p.id, p.slug, p.name, p.price.toFixed(2),
+        costsByProductId[p.id]?.costPrice ?? p.cost,
+        costsByProductId[p.id] ? 'Custo privado' : 'Catálogo / verificar',
+        p.costCalculation?.coverage ?? 'Não informado', p.soldCount, p.totalFaturamento.toFixed(2)]
+        .map(financialCsvCell).join(';')).join('\n');
     } else if (type === 'cashflow') {
-      headers = 'ID;Data;Tipo;Descrição;Categoria;Valor (R$)\n';
-      rows = filteredCashflow.map(c => [companyMovementExportId(c), financialDateKey(c.date || (c as any).createdAt), c.type === 'in' ? 'Entrada' : 'Saída', c.description, c.category]
-        .map(financialCsvCell).concat(Number(c.amount).toFixed(2)).join(';')).join('\n');
+      headers = 'ID original;Coleção;Data;Tipo;Descrição;Categoria;Valor (R$);Referência de origem;Situação\n';
+      rows = filteredCashflow.map(c => [c.id, c.recordSource, financialDateKey(c.date || c.createdAt),
+        c.type === 'in' ? 'Entrada' : 'Saída', c.description, c.category, Number(c.amount).toFixed(2),
+        c.sourceReferenceId, c.status].map(financialCsvCell).join(';')).join('\n');
+    } else if (type === 'legacy_sales') {
+      headers = 'ID original;Coleção;Data;Descrição;Valor (R$);Situação;Tratamento\n';
+      rows = filteredLegacySales.map(c => [c.id, 'financial_cashflow', financialDateKey(c.date || c.createdAt),
+        c.description, Number(c.amount).toFixed(2), c.status, 'Histórico: não somar novamente aos pedidos']
+        .map(financialCsvCell).join(';')).join('\n');
     } else if (type === 'traffic') {
       headers = 'ID;Data;Campanha;Investimento;Cliques;Conversões Informadas;ROAS Estimado;Receita Estimada Menos Anúncios\n';
-      rows = trafficStats.campaigns.map(c => `${companyMovementExportId(c)};${c.date};${c.campaignName};${c.amountSpent.toFixed(2)};${c.clicks};${c.conversions};${c.roas === null ? '' : c.roas.toFixed(1)};${c.lucro === null ? '' : c.lucro.toFixed(2)}`).join('\n');
+      rows = trafficStats.campaigns.map(c => [companyMovementExportId(c), c.date, c.campaignName,
+        c.amountSpent.toFixed(2), c.clicks, c.conversions, c.roas === null ? '' : c.roas.toFixed(1),
+        c.lucro === null ? '' : c.lucro.toFixed(2)].map(financialCsvCell).join(';')).join('\n');
     }
 
-    const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + encodeURIComponent(headers + rows);
+    const csvContent = new Blob(['\uFEFF', headers, rows], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(csvContent);
     const link = document.createElement("a");
-    link.setAttribute("href", csvContent);
+    link.href = url;
     const suffix = analysisRange ? `${analysisRange.start}_${analysisRange.end}` : 'todos';
     link.setAttribute("download", `fpac_financeiro_${type}_${suffix}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
   };
 
   if (dataError || loading) return (
@@ -1121,12 +1159,21 @@ export function AdminFinancial({ initialSubTab = 'dashboard', selectedOrderId }:
           </div>
 
           <div className="flex flex-wrap gap-2">
-            {['orders', 'dashboard', 'cashflow'].includes(activeSubTab) && <button
-              onClick={() => handleDownloadCSV(activeSubTab === 'cashflow' ? 'cashflow' : 'orders')}
-              className="bg-[#eab308] text-black hover:bg-white transition-all px-4 py-2 text-[9px] font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
-            >
-              <Download size={13} /> Exportar CSV
-            </button>}
+            {isAdmin && <details className="relative text-sm">
+              <summary className="list-none bg-[#eab308] text-black hover:bg-white px-4 py-2 font-bold cursor-pointer flex items-center gap-2"><Download size={15} /> Exportar dados CSV</summary>
+              <div className="absolute right-0 top-full z-50 mt-1 min-w-[230px] rounded border border-gray-300 bg-white p-2 text-black shadow-xl">
+                {([
+                  ['orders', 'Pedidos'], ['receipts', 'Recebimentos e estornos'],
+                  ['cashflow', 'Movimentações da empresa'], ['legacy_sales', 'Vendas antigas (conferência)'],
+                  ['expenses', 'Despesas e investimentos'], ['products', 'Produtos e custos'],
+                  ['traffic', 'Tráfego pago']
+                ] as const).map(([type, label]) => <button key={type} type="button"
+                  disabled={!showFinancialValues || loading || !!dataError || privateCostsLoading || !!privateCostsError}
+                  onClick={() => handleDownloadCSV(type)}
+                  className="block w-full rounded px-3 py-2 text-left hover:bg-amber-100 disabled:opacity-50">{label}</button>)}
+                <p className="border-t p-2 text-xs text-gray-600">Exportação local para conferência. Custos calculados podem ser estimados; não equivale a fechamento bancário.</p>
+              </div>
+            </details>}
           </div>
         </div>
       </div>
