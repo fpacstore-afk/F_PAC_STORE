@@ -1192,10 +1192,10 @@ export function AdminFinancial({ initialSubTab = 'dashboard', selectedOrderId }:
             </h1>
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            {isAdmin && <details className="relative text-sm">
-              <summary className="list-none bg-[#eab308] text-black hover:bg-white px-4 py-2 font-bold cursor-pointer flex items-center gap-2"><Download size={15} /> Exportar dados CSV</summary>
-              <div className="absolute right-0 top-full z-50 mt-1 w-72 max-w-[calc(100vw-2rem)] max-h-[60vh] overflow-y-auto rounded border border-gray-300 bg-white p-2 text-black shadow-xl">
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+            {isAdmin && <details className="relative w-full text-sm sm:w-auto">
+              <summary className="flex w-full cursor-pointer list-none items-center gap-2 bg-[#eab308] px-4 py-2 font-bold text-black hover:bg-white sm:w-auto"><Download size={15} /> Exportar dados CSV</summary>
+              <div className="relative mt-1 w-full rounded border border-gray-300 bg-white p-2 text-black shadow-xl sm:absolute sm:right-0 sm:top-full sm:z-50 sm:mt-1 sm:max-h-[60vh] sm:w-72 sm:overflow-y-auto">
                 {([
                   ['orders', 'Pedidos'], ['receipts', 'Recebimentos e estornos'],
                   ['cashflow', 'Movimentações da empresa'], ['legacy_sales', 'Vendas antigas (conferência)'],
