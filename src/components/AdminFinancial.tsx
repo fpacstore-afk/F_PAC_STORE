@@ -1083,7 +1083,7 @@ export function AdminFinancial({ initialSubTab = 'dashboard', selectedOrderId }:
         ].join(';');
       }).join('\n');
     } else if (type === 'receipts') {
-      headers = 'Pedido ID;Data da venda;Recebido no período (R$);Estornado no período (R$);Líquido no período (R$);Recebido sem data (R$);Estornado sem data (R$);Histórico conflitante;Referências de pagamento;Eventos financeiros (JSON)\n';
+      headers = 'Pedido ID;Data da venda;Recebido no período (R$);Estornado no período (R$);Líquido no período (R$);Recebido sem data (R$);Estornado sem data (R$);Histórico conflitante;Referências de pagamento;Eventos financeiros (JSON);Movimentos efetivos por data (JSON);Base de correção (JSON);Data de pagamento de referência;Data de estorno de referência\n';
       rows = orders.map(o => {
         const receipt = summarizeReceipts([o], analysisRange);
         const history = orderReceiptHistory(o);
@@ -1102,7 +1102,12 @@ export function AdminFinancial({ initialSubTab = 'dashboard', selectedOrderId }:
               date: financialDateKey(event.date || event.refundedAt || event.createdAt),
               amount: event.amount, status: event.status
             }))
-          ])].map(financialCsvCell).join(';');
+          ]),
+          JSON.stringify({ recebimentos: history.incoming.movements, estornos: history.outgoing.movements }),
+          JSON.stringify(o.paymentReceiptBasis ?? null),
+          financialDateKey(o.payment?.paidAt || o.paidAt || o.data_pagamento),
+          financialDateKey(o.payment?.refundedAt || o.refundedAt)
+        ].map(financialCsvCell).join(';');
       }).filter(row => row).join('\n');
     } else if (type === 'expenses') {
       headers = 'ID original;Coleção;Data;Descrição;Categoria;Valor (R$);Referência de origem;Status\n';
