@@ -10,7 +10,7 @@ import { companyMovements, companyExpenses, companyMovementExportId } from '../.
 import { isOwnerWithdrawal } from '../../shared/ownerWithdrawals';
 import { ProductRow } from './admin/financial/ProductCostRow';
 import { APPS_SCRIPT_PROMPT } from '../data/sheetsIntegrationScript';
-import { summarizeReceipts, receiptPeriodRange, orderReceiptHistory } from '../../shared/financialReceipts';
+import { summarizeReceipts, receiptPeriodRange, orderReceiptHistory, receiptMovementsForExport } from '../../shared/financialReceipts';
 import { classifyCommercialSale, confirmedSalesAmount, dateMatchesRange, estimateCampaignPerformance } from '../../shared/financialDashboard';
 import { financialDateKey, isActiveFinancialRecord, orderSaleDateKey } from '../../shared/cashFlow';
 import { isSalesCashFlowEntry, SALES_MOVEMENT_MESSAGE } from '../../shared/financialMovementScope';
@@ -1103,7 +1103,7 @@ export function AdminFinancial({ initialSubTab = 'dashboard', selectedOrderId }:
               amount: event.amount, status: event.status
             }))
           ]),
-          JSON.stringify({ recebimentos: history.incoming.movements, estornos: history.outgoing.movements }),
+          JSON.stringify(receiptMovementsForExport(history)),
           JSON.stringify(o.paymentReceiptBasis ?? null),
           financialDateKey(o.payment?.paidAt || o.paidAt || o.data_pagamento),
           financialDateKey(o.payment?.refundedAt || o.refundedAt)

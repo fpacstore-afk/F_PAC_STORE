@@ -61,6 +61,12 @@ export function orderReceiptHistory(order: any) {
   return { paid, refunded, incoming, outgoing, conflict: incoming.conflict || outgoing.conflict || refunded > paid + 0.005 };
 }
 
+/** Export effective dated events at currency precision; internal sums can carry IEEE-754 residue. */
+export function receiptMovementsForExport(history: ReturnType<typeof orderReceiptHistory>) {
+  const rounded = (movements: Movement[]) => movements.map(({ date, amount }) => ({ date, amount: money(amount) }));
+  return { recebimentos: rounded(history.incoming.movements), estornos: rounded(history.outgoing.movements) };
+}
+
 /** Correct erroneous receipts from the latest entry backwards, keeping original logs immutable. */
 export function correctedReceiptBasis(order: any, targetPaid: number, eventId: string) {
   const incoming = orderReceiptHistory(order).incoming;
