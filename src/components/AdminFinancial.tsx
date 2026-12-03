@@ -1083,13 +1083,26 @@ export function AdminFinancial({ initialSubTab = 'dashboard', selectedOrderId }:
         ].join(';');
       }).join('\n');
     } else if (type === 'receipts') {
-      headers = 'Pedido ID;Data da venda;Recebido no período (R$);Estornado no período (R$);Líquido no período (R$);Recebido sem data (R$);Estornado sem data (R$);Histórico conflitante\n';
+      headers = 'Pedido ID;Data da venda;Recebido no período (R$);Estornado no período (R$);Líquido no período (R$);Recebido sem data (R$);Estornado sem data (R$);Histórico conflitante;Referências de pagamento;Eventos financeiros (JSON)\n';
       rows = orders.map(o => {
         const receipt = summarizeReceipts([o], analysisRange);
         const history = orderReceiptHistory(o);
         return [o.id, orderSaleDateKey(o), receipt.received.toFixed(2), receipt.refunded.toFixed(2),
           receipt.netReceived.toFixed(2), history.incoming.undated.toFixed(2),
-          history.outgoing.undated.toFixed(2), history.conflict ? 'Sim' : 'Não'].map(financialCsvCell).join(';');
+          history.outgoing.undated.toFixed(2), history.conflict ? 'Sim' : 'Não',
+          [o.payment?.id, o.payment?.transactionId, o.paymentId, o.mpPaymentId].filter(Boolean).join(' | '),
+          JSON.stringify([
+            ...(Array.isArray(o.paymentLogs) ? o.paymentLogs : []).map((event: any) => ({
+              kind: 'payment', id: event.id || event.eventId || event.ledgerEventId,
+              date: financialDateKey(event.date || event.paymentDate || event.paidAt || event.createdAt),
+              amount: event.amount, status: event.status
+            })),
+            ...(Array.isArray(o.refundLogs) ? o.refundLogs : []).map((event: any) => ({
+              kind: 'refund', id: event.id || event.eventId || event.ledgerEventId,
+              date: financialDateKey(event.date || event.refundedAt || event.createdAt),
+              amount: event.amount, status: event.status
+            }))
+          ])].map(financialCsvCell).join(';');
       }).filter(row => row).join('\n');
     } else if (type === 'expenses') {
       headers = 'ID original;Coleção;Data;Descrição;Categoria;Valor (R$);Referência de origem;Status\n';
