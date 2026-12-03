@@ -1171,9 +1171,9 @@ export function AdminFinancial({ initialSubTab = 'dashboard', selectedOrderId }:
   return (
     <div className="space-y-4">
       {/* 1. HERO HEADER - ESTAMPAS STANDARD PATTERN */}
-      <div className="bg-black text-white px-4 md:px-8 py-4 md:py-6 border-b-2 border-[#eab308] relative overflow-hidden">
-        <div className="absolute right-0 bottom-0 opacity-10 translate-x-12 translate-y-12 pointer-events-none">
-          <DollarSign size={200} className="text-white" />
+      <div className="bg-black text-white px-4 md:px-8 py-4 md:py-6 border-b-2 border-[#eab308] relative z-30">
+        <div className="absolute inset-0 overflow-hidden pointer-events-none">
+          <DollarSign size={200} className="absolute right-0 bottom-0 text-white opacity-10 translate-x-12 translate-y-12" />
         </div>
         
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
@@ -1195,7 +1195,7 @@ export function AdminFinancial({ initialSubTab = 'dashboard', selectedOrderId }:
           <div className="flex flex-wrap gap-2">
             {isAdmin && <details className="relative text-sm">
               <summary className="list-none bg-[#eab308] text-black hover:bg-white px-4 py-2 font-bold cursor-pointer flex items-center gap-2"><Download size={15} /> Exportar dados CSV</summary>
-              <div className="absolute right-0 top-full z-50 mt-1 min-w-[230px] rounded border border-gray-300 bg-white p-2 text-black shadow-xl">
+              <div className="absolute right-0 top-full z-50 mt-1 w-72 max-w-[calc(100vw-2rem)] max-h-[60vh] overflow-y-auto rounded border border-gray-300 bg-white p-2 text-black shadow-xl">
                 {([
                   ['orders', 'Pedidos'], ['receipts', 'Recebimentos e estornos'],
                   ['cashflow', 'Movimentações da empresa'], ['legacy_sales', 'Vendas antigas (conferência)'],
