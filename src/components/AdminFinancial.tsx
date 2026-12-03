@@ -1054,7 +1054,7 @@ export function AdminFinancial({ initialSubTab = 'dashboard', selectedOrderId }:
   };
 
   // Download tabular structure as CSV helper for standard sheets import
-  const handleDownloadCSV = (type: 'orders' | 'receipts' | 'expenses' | 'products' | 'cashflow' | 'legacy_sales' | 'traffic') => {
+  const handleDownloadCSV = async (type: 'orders' | 'receipts' | 'expenses' | 'products' | 'cashflow' | 'legacy_sales' | 'traffic' | 'suppliers') => {
     if (!isAdmin || !showFinancialValues || loading || dataError || privateCostsLoading || privateCostsError) {
       toast.error('Exiba os valores e aguarde o carregamento completo dos dados antes de exportar.');
       return;
@@ -1063,7 +1063,7 @@ export function AdminFinancial({ initialSubTab = 'dashboard', selectedOrderId }:
     let rows = '';
 
     if (type === 'orders') {
-      headers = 'Pedido ID;Data da venda;Cliente;Método;Total (R$);Status;Recebido (R$);Estornado (R$);Taxa calculada (R$);Custo calculado (R$);Custo estimado;Frete calculado (R$);Resultado estimado (R$)\n';
+      headers = 'Pedido ID;Data da venda;Cliente;Método;Total (R$);Status;Recebido (R$);Estornado (R$);Taxa calculada (R$);Custo calculado (R$);Custo estimado;Frete calculado (R$);Resultado estimado (R$);Custos históricos dos itens (JSON)\n';
       rows = filteredOrders.map(o => {
         const calc = calculateFeesAndMargins(o);
         const date = orderSaleDateKey(o);
@@ -1073,17 +1073,36 @@ export function AdminFinancial({ initialSubTab = 'dashboard', selectedOrderId }:
           getOrderPaidAmount(o).toFixed(2), getOrderRefundedAmount(o).toFixed(2),
           calc.gatewayFee.toFixed(2), calc.cogs.toFixed(2),
           financialCsvCell(calc.isCostEstimated ? 'Sim / conferir' : 'Não / verificar cobertura'),
-          calc.shippingCost.toFixed(2), calc.netProfit.toFixed(2)
+          calc.shippingCost.toFixed(2), calc.netProfit.toFixed(2),
+          financialCsvCell(JSON.stringify((Array.isArray(o.items) ? o.items : []).map((item: any) => ({
+            productId: item.productId || item.id || item.slug, quantity: item.quantity,
+            unitCostSnapshot: item.unitCostSnapshot ?? null,
+            totalCostSnapshot: item.totalCostSnapshot ?? null,
+            costCoverage: item.costCoverage ?? null
+          }))))
         ].join(';');
       }).join('\n');
     } else if (type === 'receipts') {
-      headers = 'Pedido ID;Data da venda;Recebido no período (R$);Estornado no período (R$);Líquido no período (R$);Recebido sem data (R$);Estornado sem data (R$);Histórico conflitante\n';
+      headers = 'Pedido ID;Data da venda;Recebido no período (R$);Estornado no período (R$);Líquido no período (R$);Recebido sem data (R$);Estornado sem data (R$);Histórico conflitante;Referências de pagamento;Eventos financeiros (JSON)\n';
       rows = orders.map(o => {
         const receipt = summarizeReceipts([o], analysisRange);
         const history = orderReceiptHistory(o);
         return [o.id, orderSaleDateKey(o), receipt.received.toFixed(2), receipt.refunded.toFixed(2),
           receipt.netReceived.toFixed(2), history.incoming.undated.toFixed(2),
-          history.outgoing.undated.toFixed(2), history.conflict ? 'Sim' : 'Não'].map(financialCsvCell).join(';');
+          history.outgoing.undated.toFixed(2), history.conflict ? 'Sim' : 'Não',
+          [o.payment?.id, o.payment?.transactionId, o.paymentId, o.mpPaymentId].filter(Boolean).join(' | '),
+          JSON.stringify([
+            ...(Array.isArray(o.paymentLogs) ? o.paymentLogs : []).map((event: any) => ({
+              kind: 'payment', id: event.id || event.eventId || event.ledgerEventId,
+              date: financialDateKey(event.date || event.paymentDate || event.paidAt || event.createdAt),
+              amount: event.amount, status: event.status
+            })),
+            ...(Array.isArray(o.refundLogs) ? o.refundLogs : []).map((event: any) => ({
+              kind: 'refund', id: event.id || event.eventId || event.ledgerEventId,
+              date: financialDateKey(event.date || event.refundedAt || event.createdAt),
+              amount: event.amount, status: event.status
+            }))
+          ])].map(financialCsvCell).join(';');
       }).filter(row => row).join('\n');
     } else if (type === 'expenses') {
       headers = 'ID original;Coleção;Data;Descrição;Categoria;Valor (R$);Referência de origem;Status\n';
@@ -1108,6 +1127,20 @@ export function AdminFinancial({ initialSubTab = 'dashboard', selectedOrderId }:
       rows = filteredLegacySales.map(c => [c.id, 'financial_cashflow', financialDateKey(c.date || c.createdAt),
         c.description, Number(c.amount).toFixed(2), c.status, 'Histórico: não somar novamente aos pedidos']
         .map(financialCsvCell).join(';')).join('\n');
+    } else if (type === 'suppliers') {
+      try {
+        const response = await authenticatedFetch('/api/admin/financial/suppliers');
+        if (!response.ok) throw new Error('Não foi possível acessar os fornecedores.');
+        const data = await response.json();
+        if (!data.success || !Array.isArray(data.suppliers)) throw new Error('Resposta inválida dos fornecedores.');
+        headers = 'ID fornecedor;Nome;Razão social;Documento;Categoria;Ativo;Contato;Email;Telefone\n';
+        rows = data.suppliers.map((supplier: any) => [supplier.id, supplier.name, supplier.legalName,
+          supplier.document, supplier.category, supplier.active === false ? 'Não' : 'Sim',
+          supplier.contactName, supplier.email, supplier.phone].map(financialCsvCell).join(';')).join('\n');
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : 'Falha ao exportar fornecedores.');
+        return;
+      }
     } else if (type === 'traffic') {
       headers = 'ID;Data;Campanha;Investimento;Cliques;Conversões Informadas;ROAS Estimado;Receita Estimada Menos Anúncios\n';
       rows = trafficStats.campaigns.map(c => [companyMovementExportId(c), c.date, c.campaignName,
@@ -1119,7 +1152,8 @@ export function AdminFinancial({ initialSubTab = 'dashboard', selectedOrderId }:
     const url = URL.createObjectURL(csvContent);
     const link = document.createElement("a");
     link.href = url;
-    const suffix = analysisRange ? `${analysisRange.start}_${analysisRange.end}` : 'todos';
+    const suffix = ['suppliers', 'products'].includes(type) ? 'cadastro_atual'
+      : analysisRange ? `${analysisRange.start}_${analysisRange.end}` : 'todos';
     link.setAttribute("download", `fpac_financeiro_${type}_${suffix}.csv`);
     document.body.appendChild(link);
     link.click();
@@ -1166,6 +1200,7 @@ export function AdminFinancial({ initialSubTab = 'dashboard', selectedOrderId }:
                   ['orders', 'Pedidos'], ['receipts', 'Recebimentos e estornos'],
                   ['cashflow', 'Movimentações da empresa'], ['legacy_sales', 'Vendas antigas (conferência)'],
                   ['expenses', 'Despesas e investimentos'], ['products', 'Produtos e custos'],
+                  ['suppliers', 'Fornecedores'],
                   ['traffic', 'Tráfego pago']
                 ] as const).map(([type, label]) => <button key={type} type="button"
                   disabled={!showFinancialValues || loading || !!dataError || privateCostsLoading || !!privateCostsError}
