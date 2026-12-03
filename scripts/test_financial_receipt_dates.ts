@@ -1,7 +1,7 @@
 import { salesGoalProgress } from '../shared/financialDashboard';
 import { getMonthlyCloseout, saveMonthlyCloseout } from '../server/services/monthlyCloseout.service';
 import assert from 'node:assert/strict';
-import { summarizeReceipts, receiptMonthRange, receiptPeriodRange, receiptGoalRanges, orderReceiptHistory } from '../shared/financialReceipts';
+import { summarizeReceipts, receiptMonthRange, receiptPeriodRange, receiptGoalRanges, orderReceiptHistory, receiptMovementsForExport } from '../shared/financialReceipts';
 import { financialDateKey } from '../shared/cashFlow';
 import { requireIsolatedTestDb } from './requireIsolatedTestDb';
 
@@ -18,6 +18,15 @@ test('partial payments follow receipt dates, independently of creation and deliv
   assert.equal(summarizeReceipts([order], october).netReceived, 200);
   assert.equal(summarizeReceipts([order], receiptMonthRange(2026, 0)).netReceived, 0);
   assert.equal(summarizeReceipts([order]).netReceived, 300);
+});
+test('exported effective movements keep currency precision without changing dated receipts', () => {
+  const order = fixture({ total: 269.7, payment: { paidAmount: 269.7, refundedAmount: 0 },
+    paymentLogs: [{ amount: 269.70000000000005, date: '2026-10-29' }] });
+  const history = orderReceiptHistory(order);
+  assert.deepEqual(receiptMovementsForExport(history), {
+    recebimentos: [{ date: '2026-10-29', amount: 269.7 }], estornos: []
+  });
+  assert.equal(summarizeReceipts([order], october).received, 269.7);
 });
 test('later refunds reduce their own month, including a negative monthly net', () => {
   const order = fixture({ payment: { paidAmount: 300, refundedAmount: 70, paidAt: '2026-09-10' }, history: [
