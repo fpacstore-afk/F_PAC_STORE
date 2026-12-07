@@ -100,6 +100,7 @@
     "test:public-build-security": "NODE_ENV=test node --import tsx scripts/test_public_build_security.ts",
     "test:auth-security": "node --import tsx scripts/test_auth_security.ts",
     "test:reel-security": "NODE_ENV=test node --import tsx scripts/test_reel_security.ts",
+    "test:public-shipping-quote": "node --import tsx scripts/test_public_shipping_quote.ts",
     "test:preview-tags": "python3 scripts/test_preview_tags.py",
     "test:payment-correction": "NODE_ENV=test node --import tsx scripts/test_payment_correction.ts",
     "test:company-cash-register": "NODE_ENV=test node --import tsx scripts/test_company_cash_register.ts",
