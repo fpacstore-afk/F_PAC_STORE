@@ -9,6 +9,7 @@ import { SECURITY_HEADERS } from './shared/securityHeaders.js';
 import { denyPrivateFiles } from './server/middleware/privateFiles.js';
 import { correctRecordedPaymentController } from './server/controllers/paymentCorrection.controller.js';
 import { sharedRequestLimit, safeApiError } from './server/middleware/requestSecurity.js';
+import { validatePublicShippingQuote } from './server/services/publicShippingQuote.js';
 import { listStockComponents, saveStockComponent, prepareStockProductCost } from './server/controllers/stockComponents.controller.js';
 import { getInventoryOverview, saveInventoryCount } from './server/controllers/inventoryCount.controller.js';
 import { getEmailDeliveryHistory } from './server/services/emailDelivery.service.js';
@@ -299,6 +300,7 @@ const paymentAbuseGuard = sharedRequestLimit('payment', 30, 15 * 60_000);
 const leadAbuseGuard = sharedRequestLimit('lead', 60, 15 * 60_000);
 app.use('/api/checkout/process-payment', paymentAbuseGuard);
 app.use(['/api/checkout/lead', '/api/checkout/recovery/restore'], leadAbuseGuard);
+app.use('/api/shipping/calculate', express.json({ limit: '16kb', inflate: false }));
 app.use(['/api/events', '/api/identity'], express.json({ limit: '48kb', inflate: false }));
 app.use(express.json({
   limit: '10mb',
@@ -514,14 +516,16 @@ apiRouter.post("/checkout/recovery/restore", leadCaptureLimiter, handleRestoreRe
 apiRouter.post("/automation/recovery-whatsapp", adminApiLimiter, authenticateAdmin, handleRecoveryWhatsApp);
 apiRouter.post("/checkout/recovery/cancel", leadCaptureLimiter, handleCancelRecovery);
 apiRouter.post("/orders/:orderId/cancel", publicApiLimiter, cancelOrderController);
-apiRouter.post("/shipping/calculate", publicApiLimiter, async (req, res) => {
+apiRouter.post("/shipping/calculate", publicApiLimiter, sharedRequestLimit('shipping-quote', 25, 15 * 60_000), async (req, res) => {
+  let quote: ReturnType<typeof validatePublicShippingQuote>;
+  try { quote = validatePublicShippingQuote(req.body); }
+  catch { return res.status(400).json({ error: 'Confira o CEP e os itens antes de calcular o frete.' }); }
   try {
-    const { to, items } = req.body;
     const from = process.env.ORIGIN_CEP ? process.env.ORIGIN_CEP.replace(/\D/g, '') : '89234100';
-    const result = await melhorEnvio.calculateShipping({ from, to, items });
+    const result = await melhorEnvio.calculateShipping({ from, ...quote });
     res.json(result);
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
+  } catch {
+    res.status(503).json({ error: 'Não foi possível calcular o frete agora. Tente novamente em instantes.' });
   }
 });
 
