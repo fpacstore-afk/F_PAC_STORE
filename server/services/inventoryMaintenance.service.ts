@@ -32,15 +32,16 @@ export async function repairInventorySuppliers(db: any, actor: string) {
   });
 }
 
-export function planInventoryReset(docs: any[]) {
+export function planInventoryReset(docs: any[], activeReservations: any[] = []) {
   const lines: any[] = [];
-  const blockers: string[] = [];
+  const blockers: string[] = activeReservations.map(doc => 'Reserva ativa: ' + doc.id);
   for (const doc of docs) {
     const data = doc.data();
     const variants = Object.entries(data.variants || {});
     if (!variants.length && [data.stock, data.totalPhysicalStock, data.physicalQuantity, data.totalReservedStock, data.reservedQuantity].some(v => Number(v) > 0)) blockers.push(doc.id + ': saldo sem grade identificada');
     for (const [variantKey, raw] of variants) {
       const stats = getVariantStats(raw as any, doc.id, variantKey);
+      if (!Number.isSafeInteger(stats.physicalQuantity) || stats.physicalQuantity < 0 || !Number.isSafeInteger(stats.reservedQuantity) || stats.reservedQuantity < 0) blockers.push(doc.id + ' / ' + variantKey + ': saldo inválido');
       if (stats.reservedQuantity > 0) blockers.push(doc.id + ' / ' + variantKey + ': ' + stats.reservedQuantity + ' reservadas');
       if (stats.physicalQuantity > 0) lines.push({ productSlug: doc.id, variantKey, physical: stats.physicalQuantity, reserved: stats.reservedQuantity });
     }
@@ -53,15 +54,15 @@ export function planInventoryReset(docs: any[]) {
   return { lines, blockers, token, products, variants: lines.length, units: lines.reduce((n,l) => n + l.physical, 0) };
 }
 export async function previewInventoryReset(db: any) {
-  const snapshot = await db.collection('inventory').get();
-  const { lines, ...preview } = planInventoryReset(snapshot.docs);
+  const [snapshot, reservations] = await Promise.all([db.collection('inventory').get(), db.collection('stock_reservations').where('status', '==', 'active').get()]);
+  const { lines, ...preview } = planInventoryReset(snapshot.docs, reservations.docs);
   return preview;
 }
 export async function applyInventoryReset(db: any, input: any, actor: string) {
   if (input?.confirmation !== 'ZERAR ESTOQUE' || typeof input?.token !== 'string' || !/^[a-f0-9]{64}$/.test(input.token)) throw new Error('Confirme a prévia e digite ZERAR ESTOQUE.');
   return db.runTransaction(async (tx: any) => {
-    const snapshot = await tx.get(db.collection('inventory'));
-    const plan = planInventoryReset(snapshot.docs);
+    const [snapshot, reservations] = await Promise.all([tx.get(db.collection('inventory')), tx.get(db.collection('stock_reservations').where('status', '==', 'active'))]);
+    const plan = planInventoryReset(snapshot.docs, reservations.docs);
     if (plan.token !== input.token) throw new Error('O estoque mudou. Gere uma nova prévia.');
     if (plan.blockers.length) throw new Error('Zeragem bloqueada: ' + plan.blockers.join('; '));
     if (!plan.lines.length) return { products: 0, variants: 0, units: 0 };
@@ -75,7 +76,7 @@ export async function applyInventoryReset(db: any, input: any, actor: string) {
       for (const line of lines) {
         const previous = variants[line.variantKey];
         const stats = getVariantStats(previous, doc.id, line.variantKey);
-        variants[line.variantKey] = { ...previous, physicalQuantity: 0, stock: 0, availableQuantity: 0, available: false, physicalCountVerified: true, updatedAt: now };
+        variants[line.variantKey] = { ...previous, physicalQuantity: 0, stock: 0, availableQuantity: 0, available: false, physicalCountVerified: false, updatedAt: now };
         const ref = db.collection('stock_movements').doc();
         tx.set(ref, { id: ref.id, productId: doc.id, productSlug: doc.id, variantKey: line.variantKey, sku: stats.sku, type: 'adjust', quantity: 0, previousPhysicalQuantity: line.physical, newPhysicalQuantity: 0, previousReservedQuantity: 0, newReservedQuantity: 0, previousAvailableQuantity: stats.availableQuantity, newAvailableQuantity: 0, previousStock: line.physical, newStock: 0, reason: 'Zeragem geral para inventário físico', operator: actor, performedBy: actor, timestamp: now, createdAt: now, resetId: eventRef.id });
       }
