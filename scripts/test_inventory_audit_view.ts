@@ -31,3 +31,24 @@ selectInventoryRows(data, { ...filters, stockType: 'printed' }, counts);
 assert.equal(counts[inventoryCountKey(plain)], '0', 'changing filters preserves counts outside the view');
 assert.deepEqual(mixed.map(item => item.size).slice(0, 4), ['G', 'G', 'GG', 'GG'], 'sorting never mutates authoritative input');
 console.log('PASS inventory filters combine model, product, color, size, stock and search; grades follow P/M/G/GG, SKUs stay grouped and hidden/zero counts are preserved.');
+
+const operationalRows = [
+  row('ZIMM-01', 'XG', { productName: 'Tradicional', supplier: 'Zimm', color: 'Preto', systemQuantity: 9, variantKey: 'zimm_preto_xg' }),
+  row('TIG-02', 'P', { productName: 'Oversized', supplier: 'Tiggas', color: 'Branco', systemQuantity: 2, variantKey: 'tig_branco_p' }),
+  row('ZIMM-03', 'M', { productName: 'Básica', supplier: 'Zimm', color: 'Azul-marinho', systemQuantity: 0 }),
+];
+const ids = (sortBy: InventoryAuditFilters['sortBy'], physicalCounts: Record<string, string> = {}) =>
+  selectInventoryRows(operationalRows, { ...filters, sortBy }, physicalCounts).map(item => item.productSlug);
+assert.deepEqual(ids('product-desc'), ['ZIMM-01', 'TIG-02', 'ZIMM-03']);
+assert.deepEqual(ids('stock-asc'), ['ZIMM-03', 'TIG-02', 'ZIMM-01']);
+assert.deepEqual(ids('stock-desc'), ['ZIMM-01', 'TIG-02', 'ZIMM-03']);
+assert.deepEqual(ids('color'), ['ZIMM-03', 'TIG-02', 'ZIMM-01']);
+assert.deepEqual(ids('size'), ['TIG-02', 'ZIMM-03', 'ZIMM-01']);
+const draftCounts = { [inventoryCountKey(operationalRows[0])]: '0', [inventoryCountKey(operationalRows[1])]: '4' };
+assert.deepEqual(ids('difference', draftCounts), ['ZIMM-01', 'TIG-02', 'ZIMM-03']);
+assert.equal(ids('uncounted', draftCounts)[0], 'ZIMM-03');
+assert.deepEqual(selectInventoryRows(operationalRows, { ...filters, supplier: 'Zimm', search: 'preto XG' }, draftCounts), [operationalRows[0]]);
+assert.deepEqual(selectInventoryRows(operationalRows, { ...filters, search: 'tig_branco_p' }, draftCounts), [operationalRows[1]]);
+assert.equal(draftCounts[inventoryCountKey(operationalRows[0])], '0');
+assert.deepEqual(operationalRows.map(item => item.systemQuantity), [9, 2, 0]);
+console.log('PASS operational sorting, supplier/SKU search and count preservation.');
