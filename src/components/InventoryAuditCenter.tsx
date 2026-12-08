@@ -30,6 +30,7 @@ type InventoryRow = {
   stockType: 'plain' | 'printed';
   stockFamily?: string;
   collar?: string;
+  supplier?: string;
 };
 
 type StockMovement = { id: string; productSlug?: string; variantKey?: string; type?: string; quantity?: number; createdAt?: unknown; timestamp?: unknown; reason?: string; };
@@ -44,8 +45,11 @@ export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [reference, setReference] = useState(() => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit' }).format(new Date()));
   const [filters, setFilters] = useState<InventoryAuditFilters>({ stockType: 'plain', search: '', productSlug: '', baseModel: '', color: '', size: '', situation: 'all', sortBy: 'product' });
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(30);
+  useEffect(() => { setPage(1); }, [filters, pageSize]);
   const { stockType } = filters;
-  const setStockType = (value: InventoryAuditFilters['stockType']) => setFilters(current => ({ ...current, stockType: value, productSlug: '', color: '', size: '', baseModel: '' }));
+  const setStockType = (value: InventoryAuditFilters['stockType']) => setFilters(current => ({ ...current, stockType: value, productSlug: '', color: '', size: '', baseModel: '', stockFamily: '', collar: '', supplier: '' }));
   const [production, setProduction] = useState<any[]>([]);
   const [overviewError, setOverviewError] = useState('');
   const [latestCount, setLatestCount] = useState<any>(null);
@@ -131,6 +135,7 @@ export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?
         productName: [product?.name || productSlug, stockCollarLabel(product), product?.supplierName].filter(Boolean).join(' · '),
         stockFamily: stockFamily(product) || '',
         collar: stockCollar(product),
+        supplier: String(product?.supplierName || '').trim(),
         // The name is intentionally human-readable, while this second line
         // exposes the real catalogue identity when many variants share it.
         productCode: String(product?.sku || product?.reference || product?.slug || product?.id || productSlug),
@@ -174,18 +179,23 @@ export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?
   }, [loading, inventoryError, hasProducts, navyReady, gradeAttempt]);
 
   const visibleRows = useMemo(() => selectInventoryRows(rows, filters, counts), [rows, filters, counts]);
+  const pageCount = Math.max(1, Math.ceil(visibleRows.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const pageRows = visibleRows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const filterOptions = useMemo(() => {
     const typedRows = rows.filter(row => (stockType === 'all' || row.stockType === stockType) && (!filters.stockFamily || row.stockFamily === filters.stockFamily) && (!filters.collar || row.collar === filters.collar));
-    const productRows = typedRows.filter(row => !filters.baseModel || row.baseModel === filters.baseModel);
+    const supplierRows = typedRows.filter(row => !filters.supplier || row.supplier === filters.supplier);
+    const productRows = supplierRows.filter(row => !filters.baseModel || row.baseModel === filters.baseModel);
     const productsBySlug = new Map(productRows.map(row => [row.productSlug, row]));
     const alphabetical = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
     return {
       products: [...productsBySlug.values()].sort((a, b) => `${a.productName} ${a.productCode}`.localeCompare(`${b.productName} ${b.productCode}`, 'pt-BR')),
-      models: alphabetical(typedRows.map(row => row.baseModel)),
+      suppliers: alphabetical(typedRows.map(row => row.supplier || '').filter(Boolean)),
+      models: alphabetical(supplierRows.map(row => row.baseModel)),
       colors: alphabetical(productRows.filter(row => !filters.productSlug || row.productSlug === filters.productSlug).map(row => row.color)),
       sizes: [...new Set(productRows.filter(row => (!filters.productSlug || row.productSlug === filters.productSlug) && (!filters.color || row.color === filters.color)).map(row => row.size))].sort(compareInventorySizes),
     };
-  }, [rows, stockType, filters.baseModel, filters.stockFamily, filters.collar, filters.productSlug, filters.color]);
+  }, [rows, stockType, filters.baseModel, filters.stockFamily, filters.collar, filters.supplier, filters.productSlug, filters.color]);
   const periodTotals = useMemo(() => {
     const now = Date.now();
     const periods = [7, 30, 90, 365];
@@ -259,8 +269,10 @@ export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?
   };
 
   const setSystemAsCount = () => {
+    const eligible = visibleRows.filter(row => row.countVerified && !hasInventoryCount(row, counts));
+    if (!eligible.length || !window.confirm(`Preencher ${eligible.length} variações sem contagem com o saldo do sistema? Faça isso somente se já conferiu fisicamente essas peças. Contagens digitadas serão preservadas.`)) return;
     const next: Record<string, string> = { ...counts };
-    visibleRows.filter(row => row.countVerified).forEach(row => {
+    eligible.forEach(row => {
       const key = `${row.productSlug}:${row.variantKey}`;
       next[key] = String(row.systemQuantity);
       edits.current.set(key, { expectedPhysicalQuantity: row.systemQuantity, idempotencyKey: crypto.randomUUID() });
@@ -314,17 +326,123 @@ export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?
 
   return (
     <section className="min-w-0 max-w-full space-y-5">
-      <header className="bg-black text-white p-5 border-2 border-black flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <header className="bg-black text-white px-3 py-2 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div className="flex items-center gap-2 text-[#eab308]"><ClipboardCheck size={20} /><span className="text-[10px] font-black uppercase tracking-widest">Conferência mensal</span></div>
-          <h1 className="text-xl font-black uppercase tracking-tight mt-1">Inventário físico</h1>
-          <p className="text-xs text-white/70 mt-1">Conte o estoque real, compare com o sistema e ajuste somente o que divergir.</p>
+          <h1 className="flex items-center gap-2 text-sm font-black uppercase"><ClipboardCheck size={17} className="text-[#eab308]" /> Inventário físico</h1>
         </div>
         <label className="text-[10px] font-black uppercase tracking-wider text-white/70">Referência
-          <input aria-label="Referência do inventário" type="month" disabled={locked} value={reference} onChange={event => { if (allCountedRows.length && !window.confirm('Trocar de mês e limpar a contagem em andamento?')) return; setReference(event.target.value); setCounts({}); edits.current.clear(); countRequest.current = null; setLatestCount(null); }} className="block mt-1 bg-white text-black px-3 py-2 font-mono" />
+          <input aria-label="Referência do inventário" type="month" disabled={locked} value={reference} onChange={event => { if (allCountedRows.length && !window.confirm('Trocar de mês e limpar a contagem em andamento?')) return; setReference(event.target.value); setCounts({}); edits.current.clear(); countRequest.current = null; setLatestCount(null); }} className="block max-w-full bg-white text-black px-2 py-1 text-xs font-mono" />
         </label>
       </header>
 
+      <section aria-label="Filtros do inventário" className="min-w-0 rounded border border-black/10 bg-white p-2 sm:p-3 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-1" role="group" aria-label="Tipo de estoque">
+            <FilterButton active={stockType === 'plain'} onClick={() => setStockType('plain')}>Lisas</FilterButton>
+            <FilterButton active={stockType === 'printed'} onClick={() => setStockType('printed')}>Estampadas</FilterButton>
+            <FilterButton active={stockType === 'all'} onClick={() => setStockType('all')}>Todas</FilterButton>
+          </div>
+          <button type="button" onClick={() => setFilters({ stockType: 'plain', search: '', productSlug: '', baseModel: '', color: '', size: '', situation: 'all', sortBy: 'product' })} className="min-h-10 px-2 text-xs font-bold underline">Limpar filtros</button>
+        </div>
+        <label className="sr-only" htmlFor="inventory-quick-search">Buscar produto, SKU ou cor</label>
+        <input id="inventory-quick-search" type="search" value={filters.search} onChange={event => setFilters(current => ({ ...current, search: event.target.value }))} placeholder="Buscar produto, SKU, cor, tamanho..." className="block min-h-11 w-full rounded border border-black/20 px-3 py-2 text-base" />
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
+          <label className="min-w-0 text-xs font-bold">Tipo de produto<select value={filters.stockFamily || ''} onChange={event => setFilters(current => ({ ...current, stockFamily:event.target.value, collar:'', supplier:'', productSlug:'', baseModel:'', color:'', size:'' }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todos os tipos</option>{STOCK_FAMILIES.map(family => <option key={family.id} value={family.id}>{family.label}</option>)}</select></label>
+          <label className="min-w-0 text-xs font-bold">Cor<select value={filters.color} onChange={event => setFilters(current => ({ ...current, color: event.target.value, size: '' }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todas as cores</option>{filterOptions.colors.map(color => <option key={color} value={color}>{color}</option>)}</select></label>
+          <label className="min-w-0 text-xs font-bold">Tamanho<select value={filters.size} onChange={event => setFilters(current => ({ ...current, size: event.target.value }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todos os tamanhos</option>{filterOptions.sizes.map(size => <option key={size} value={size}>{size}</option>)}</select></label>
+          <label className="min-w-0 text-xs font-bold">Situação<select value={filters.situation} onChange={event => setFilters(current => ({ ...current, situation: event.target.value as InventoryAuditFilters['situation'] }))} className="mt-1 block min-h-10 w-full rounded border border-black/20 px-2 text-sm font-normal"><option value="all">Todas</option><option value="uncounted">Faltam contar</option><option value="counted">Já contadas</option><option value="difference">Divergências</option><option value="positive">Com saldo</option><option value="zero">Sem saldo</option><option value="reserved">Com reserva</option><option value="unverified">Pronta entrega a conferir</option></select></label>
+          <label className="min-w-0 text-xs font-bold">Ordenar por<select value={filters.sortBy} onChange={event => setFilters(current => ({ ...current, sortBy: event.target.value as InventoryAuditFilters['sortBy'] }))} className="mt-1 block min-h-10 w-full rounded border border-black/20 px-2 text-sm font-normal"><option value="product">Produto A–Z</option><option value="product-desc">Produto Z–A</option><option value="size">Tamanho (P, M, G...)</option><option value="color">Cor A–Z</option><option value="stock-asc">Menor saldo</option><option value="stock-desc">Maior saldo</option><option value="difference">Maior divergência</option><option value="uncounted">Pendentes primeiro</option></select></label>
+        </div>
+        <details className="border-t border-black/10 pt-2"><summary className="cursor-pointer text-xs font-black">Mais filtros: fornecedor, gola, modelo e produto{(filters.supplier || filters.collar || filters.baseModel || filters.productSlug) ? ' · ativos' : ''}</summary>
+          <div className="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-4">
+            <label className="min-w-0 text-xs font-bold">Fornecedor<select value={filters.supplier || ''} onChange={event => setFilters(current => ({ ...current, supplier: event.target.value, baseModel: '', productSlug: '', color: '', size: '' }))} className="mt-1 block min-h-10 w-full rounded border border-black/20 px-2 text-sm font-normal"><option value="">Todos</option>{filterOptions.suppliers.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+            <label className="min-w-0 text-xs font-bold">Gola<select value={filters.collar || ''} onChange={event => setFilters(current => ({ ...current, collar:event.target.value, supplier:'', productSlug:'', baseModel:'', color:'', size:'' }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todas / não se aplica</option><option value="classic_open">Gola tradicional</option><option value="high_closed">Gola alta</option><option value="unclassified">Gola a conferir</option></select></label>
+            <label className="min-w-0 text-xs font-bold">Modelo<select value={filters.baseModel} onChange={event => setFilters(current => ({ ...current, baseModel: event.target.value, productSlug: '', color: '', size: '' }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todos os modelos</option>{filterOptions.models.map(model => <option key={model} value={model}>{model}</option>)}</select></label>
+            <label className="min-w-0 text-xs font-bold">Produto<select value={filters.productSlug} onChange={event => setFilters(current => ({ ...current, productSlug: event.target.value, color: '', size: '' }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todos os produtos</option>{filterOptions.products.map(row => <option key={row.productSlug} value={row.productSlug}>{row.productName} · {row.productCode}</option>)}</select></label>
+          </div>
+        </details>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span><strong>{visibleRows.length}</strong> resultados · {countedRows.length} contados · {differences.length} divergências</span>
+          <span className="font-bold">{allCountedRows.length}/{rows.length} no mês</span>
+        </div>
+        <progress aria-label="Progresso mensal" value={allCountedRows.length} max={Math.max(1, rows.length)} className="block h-2 w-full accent-[#a17a00]" />
+      </section>
+      {inventoryError && <p role="alert" className="text-red-700 text-sm">{inventoryError}</p>}
+      {overviewError && <p role="alert" className="text-red-700 text-sm">{overviewError}</p>}
+      {visibleRows.length === 0 && !loading ? (
+        <div className="border-2 border-dashed border-amber-400 bg-amber-50 p-4 text-center">
+          <AlertTriangle className="mx-auto text-amber-700 mb-2" />
+          <p className="font-black uppercase text-sm">{rows.length ? 'Nenhuma variação encontrada' : 'Cadastre os produtos e as variações primeiro'}</p>
+          <p className="text-xs text-amber-900 mt-1">{rows.length ? 'Ajuste a busca ou limpe os filtros. As contagens já preenchidas continuam guardadas nesta tela.' : 'Depois, esta tela vira a rotina mensal de conferência física.'}</p>
+        </div>
+      ) : (
+        <div className="min-w-0 bg-white border border-black/10 rounded">
+          <div className="p-2 border-b border-black/10 flex flex-wrap items-center justify-between gap-2"><span className="text-xs font-bold">{loading ? "Carregando estoque..." : "Informe a quantidade real · zero é uma contagem"}</span>
+            <button disabled={locked} onClick={setSystemAsCount} className="inline-flex items-center gap-2 border border-black px-3 py-2 text-[10px] font-black uppercase hover:bg-black hover:text-white"><RefreshCw size={14} /> Preencher saldos já conferidos</button>
+          </div>
+          <div className="min-w-0 lg:overflow-x-auto"><table className="block w-full text-left lg:table lg:min-w-[720px]">
+            <thead className="hidden bg-black text-white text-[10px] uppercase tracking-wider lg:table-header-group"><tr><th className="p-3">Produto</th><th className="p-3">Cor</th><th className="p-3">Tam.</th><th className="p-3">Físico</th><th className="p-3">Reservado</th><th className="p-3">Disponível</th><th className="p-3">Contagem física</th><th className="p-3">Diferença</th><th className="p-3">Ação</th></tr></thead>
+            <tbody className="block divide-y divide-black/10 text-sm lg:table-row-group">
+              {pageRows.map(row => {
+                const key = `${row.productSlug}:${row.variantKey}`;
+                const hasCount = hasInventoryCount(row, counts);
+                const counted = hasCount ? numberOrZero(counts[key]) : null;
+                const difference = counted === null ? null : counted - row.systemQuantity;
+                return <tr key={key} className={`grid grid-cols-2 items-center gap-x-2 gap-y-1 px-3 py-3 lg:table-row lg:p-0 ${difference === null || difference === 0 ? '' : 'bg-amber-50'}`}>
+                  <td className="col-span-2 min-w-0 break-words lg:p-3"><span className="block font-black">{row.productName.split(" · ")[0]}</span><span className="block text-xs text-gray-600">{row.productName.split(" · ").slice(1).join(" · ")}</span><span className="mt-0.5 block font-mono text-[10px] text-gray-500">{row.productCode}</span></td><td className="min-w-0 lg:p-3"><span className="lg:hidden text-xs text-gray-500">Cor: </span><strong>{row.color}</strong>{row.outsideColorChart && <small className="block text-amber-800">Cor fora da ficha · conferir</small>}{colorSizes.has(JSON.stringify([row.productSlug, row.color, row.size])) && <small className="block">Cadastro original · {row.variantKey}</small>}</td><td className="lg:p-3"><span className="lg:hidden text-xs text-gray-500">Tamanho: </span><strong>{row.size}</strong></td><td className="font-mono lg:p-3"><span className="lg:hidden text-xs font-sans text-gray-500">Sistema: </span>{row.systemQuantity}{!row.countVerified && <span className="block text-[9px] text-amber-700">Pronta entrega a conferir</span>}</td><td className="font-mono lg:p-3"><span className="lg:hidden text-xs font-sans text-gray-500">Reservado: </span>{row.reservedQuantity}</td><td className="font-mono lg:p-3"><span className="lg:hidden text-xs font-sans text-gray-500">Disponível: </span>{row.availableQuantity}</td>
+                  <td className="row-span-2 lg:p-3"><span className="block text-xs font-bold lg:hidden">Contagem física</span><input aria-label={`Contagem física ${row.productName} ${row.productCode} ${row.color} ${row.size}`} disabled={locked} inputMode="numeric" min="0" type="number" value={counts[key] ?? ''} onChange={event => {
+                    const value = event.target.value;
+                    if (value !== '' && (!/^\d+$/.test(value) || Number(value) > 100000)) return;
+                    edits.current.set(key, { expectedPhysicalQuantity: row.systemQuantity, idempotencyKey: crypto.randomUUID() });
+                    setCounts(current => ({ ...current, [key]: value }));
+                  }} placeholder="—" className="min-h-11 w-full max-w-28 rounded border-2 border-black/25 px-2 py-1.5 text-base font-mono lg:w-24" /></td>
+                  <td className="font-mono font-black lg:p-3"><span className="lg:hidden text-xs font-sans font-normal text-gray-500">Diferença: </span>{difference === null ? '—' : difference === 0 ? <span className="text-emerald-700">Confere</span> : `${difference > 0 ? '+' : ''}${difference}`}</td>
+                  <td className="lg:p-3"><button disabled={locked || !hasCount || difference === 0 || savingKey === key} onClick={() => saveRow(row)} className="inline-flex min-h-10 items-center gap-1 rounded bg-black text-[#eab308] disabled:opacity-40 px-3 py-2 text-xs font-black uppercase"><Save size={13} /> {savingKey === key ? 'Salvando' : 'Ajustar'}</button></td>
+                </tr>;
+              })}
+            </tbody>
+          </table></div>
+          <nav aria-label="Paginação do inventário" className="flex flex-wrap items-center justify-between gap-2 border-t border-black/10 p-2 text-xs">
+            <span>{visibleRows.length ? (currentPage - 1) * pageSize + 1 : 0}–{Math.min(currentPage * pageSize, visibleRows.length)} de {visibleRows.length}</span>
+            <label>Por página <select className="border rounded p-2" value={pageSize} onChange={event => setPageSize(Number(event.target.value))}>{[15,30,60,100].map(n => <option key={n} value={n}>{n}</option>)}</select></label>
+            <div className="flex items-center gap-2"><button type="button" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)} className="min-h-10 rounded border px-3 disabled:opacity-40">Anterior</button><span>{currentPage}/{pageCount}</span><button type="button" disabled={currentPage >= pageCount} onClick={() => setPage(currentPage + 1)} className="min-h-10 rounded border px-3 disabled:opacity-40">Próxima</button></div>
+          </nav>
+        </div>
+      )}
+      <div className="sticky bottom-0 z-10 border border-black/10 bg-white p-2 space-y-1 shadow-sm"><button disabled={locked || allCountedRows.length === 0 || Boolean(overviewError)} onClick={saveMonthlyCount} className="w-full sm:w-auto bg-black text-[#eab308] px-4 py-3 text-xs font-black uppercase disabled:opacity-40">{savingCount ? 'Salvando contagem...' : 'Salvar contagem mensal'}</button><p className="text-xs text-gray-500">Salva as {allCountedRows.length} variações preenchidas, inclusive as ocultas pelos filtros, e as peças em produção. O saldo físico só muda quando você usa “Ajustar”.</p>{latestCount && <p className="text-xs">Última contagem salva: {formatMovementDate(latestCount.capturedAt)} · {latestCount.countedVariants ?? latestCount.lines?.length ?? 0} variações · {latestCount.differenceCount} diferenças.</p>}</div>
+
+      <details className="rounded border border-black/10 bg-white p-3"><summary className="cursor-pointer font-black text-sm">Indicadores e peças vinculadas aos pedidos</summary><div className="mt-3 space-y-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <Metric label="Variações cadastradas" value={visibleRows.length} />
+        <Metric label="Variações contadas" value={countedRows.length} />
+        <Metric label="Divergências" value={differences.length} danger={differences.length > 0} />
+      </div>
+
+      <section className="border border-black/10 bg-white p-4 space-y-3">
+        <h2 className="font-black uppercase text-sm">Peças personalizadas vinculadas aos pedidos</h2>
+        <div className="grid gap-3 sm:grid-cols-3">{[['in_production', 'Em produção'], ['ready', 'Prontas aguardando envio'], ['cancelled', 'Personalizadas de pedidos cancelados']].map(([status, label]) => <Metric key={status} label={label} value={production.filter(item => item.status === status).reduce((sum, item) => sum + item.items.reduce((total: number, line: any) => total + Number(line.quantity || 0), 0), 0)} />)}</div>
+        {production.map(item => <p className="text-xs" key={item.id}>Pedido #{item.orderId}: {item.items.map((line: any) => `${line.quantity} × ${line.name} · ${line.color} ${line.size}`).join('; ')} · {item.status === 'ready' ? 'Pronto' : item.status === 'cancelled' ? 'Cancelado — peça preservada' : 'Em produção'}</p>)}
+      </section>
+      <section className="border border-black/10 bg-white p-4 space-y-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div><p className="text-[10px] font-black uppercase tracking-widest text-[#a17a00]">Consulta operacional</p><h2 className="text-base font-black uppercase">Saldo, reposição e giro</h2><p className="mt-1 text-xs text-gray-600">Indicadores das peças incluídas nos filtros atuais.</p></div>
+        </div>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Metric label="Saldo físico" value={physical} />
+          <Metric label="Reservado" value={reserved} />
+          <Metric label="Disponível" value={available} />
+          <Metric label="Valor em estoque" value={loadingCosts || costError ? '—' : formatMoney(valueCents / 100)} />
+          <Metric label="Repor agora" value={alerts} danger={alerts > 0} />
+          <Metric label="Saídas · 7 dias" value={periodTotals.totals[7] || 0} />
+          <Metric label="Saídas · 30 dias" value={periodTotals.totals[30] || 0} />
+        </div>
+        {costError ? <p role="alert" className="text-xs">{costError}</p> : missingCost && <p className="text-xs">Valor parcial. Há peças com saldo e sem custo cadastrado.</p>}
+        <div className="grid gap-3 text-xs sm:grid-cols-3"><Insight icon={<TrendingDown size={16} />} label="Repor" text={`${alerts} variação(ões) no mínimo ou abaixo.`} /><Insight icon={<TrendingUp size={16} />} label="Mais saiu em 30 dias" text={periodTotals.topRow ? `${periodTotals.topRow.productName} · ${periodTotals.topRow.color} ${periodTotals.topRow.size}` : 'Ainda não há saídas registradas no período.'} /><Insight icon={<PackageSearch size={16} />} label="Visão anual" text={`${periodTotals.totals[90] || 0} saídas em 90 dias · ${periodTotals.totals[365] || 0} em 1 ano.`} /></div>
+      </section>
+
+
+      </div></details>
+      <details className="rounded border border-black/10 bg-white p-3"><summary className="cursor-pointer font-black text-sm">Ferramentas, pendências e instruções do inventário</summary><div className="mt-3 space-y-3">
       <div className="border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950">Conte as lisas uma única vez por modelo, cor e tamanho. A capacidade compartilhada dos desenhos não entra na soma física. Peças enviadas à estamparia aparecem em produção, separadamente. Quantidades antigas de estampadas ficam fora do saldo físico confirmado até a contagem; informe zero quando não existir peça pronta.</div>
       <details className="border border-[#eab308] bg-white p-4 text-sm" aria-label="Pendências Zimm da contagem">
         <summary className="cursor-pointer font-black">Concluir 14 peças da contagem · Zimm</summary>
@@ -360,109 +478,18 @@ export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?
           <li><strong>Feche cada mês.</strong> Preencha a contagem real, salve a contagem mensal e aplique os ajustes necessários. Na próxima conferência, compare os saldos sem zerar tudo novamente.</li>
         </ol>
       </details>
-      <section aria-label="Filtros do inventário" className="border border-black/10 bg-white p-4 space-y-4">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Tipo de estoque">
-          <FilterButton active={stockType === 'plain'} onClick={() => setStockType('plain')}>Peças lisas</FilterButton>
-          <FilterButton active={stockType === 'printed'} onClick={() => setStockType('printed')}>Peças estampadas</FilterButton>
-          <FilterButton active={stockType === 'all'} onClick={() => setStockType('all')}>Todos</FilterButton>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-[1fr_220px]">
-          <label className="text-xs font-bold">Buscar produto, referência ou cor<input type="search" value={filters.search} onChange={event => setFilters(current => ({ ...current, search: event.target.value }))} placeholder="Digite para localizar a peça" className="mt-1 block min-h-11 w-full border border-black/20 px-3 py-2 font-normal" /></label>
-          <label className="text-xs font-bold">Etapa<select value={filters.situation} onChange={event => setFilters(current => ({ ...current, situation: event.target.value as InventoryAuditFilters['situation'] }))} className="mt-1 block min-h-11 w-full border border-black/20 px-3 py-2 font-normal"><option value="all">Todas</option><option value="uncounted">Faltam contar</option><option value="counted">Já contadas</option><option value="difference">Divergências</option></select></label>
-        </div>
-        <p className="text-xs font-bold">{allCountedRows.length} de {rows.length} variações contadas neste mês. Digite a quantidade real na linha; zero significa que você conferiu e não encontrou peças.</p>
-        <details className="border-t border-black/10 pt-3"><summary className="cursor-pointer text-xs font-black uppercase">Mais filtros de pesquisa</summary>
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="text-xs font-bold">Tipo de produto<select value={filters.stockFamily || ''} onChange={event => setFilters(current => ({ ...current, stockFamily:event.target.value, collar:'', productSlug:'', baseModel:'', color:'', size:'' }))} className="mt-1 block w-full border border-black/20 px-3 py-2 font-normal"><option value="">Os 7 tipos e registros para conferência</option>{STOCK_FAMILIES.map(family => <option key={family.id} value={family.id}>{family.label}</option>)}</select></label>
-          <label className="text-xs font-bold">Gola<select value={filters.collar || ''} onChange={event => setFilters(current => ({ ...current, collar:event.target.value, productSlug:'', baseModel:'', color:'', size:'' }))} className="mt-1 block w-full border border-black/20 px-3 py-2 font-normal"><option value="">Todas / não se aplica</option><option value="classic_open">Gola tradicional</option><option value="high_closed">Gola alta</option><option value="unclassified">Gola a conferir</option></select></label>
 
-          <label className="text-xs font-bold">Modelo<select value={filters.baseModel} onChange={event => setFilters(current => ({ ...current, baseModel: event.target.value, productSlug: '', color: '', size: '' }))} className="mt-1 block w-full border border-black/20 px-3 py-2 font-normal"><option value="">Todos os modelos</option>{filterOptions.models.map(model => <option key={model} value={model}>{model}</option>)}</select></label>
-          <label className="min-w-0 text-xs font-bold">Produto<select value={filters.productSlug} onChange={event => setFilters(current => ({ ...current, productSlug: event.target.value, color: '', size: '' }))} className="mt-1 block w-full border border-black/20 px-3 py-2 font-normal"><option value="">Todos os produtos</option>{filterOptions.products.map(row => <option key={row.productSlug} value={row.productSlug}>{row.productName} · {row.productCode}</option>)}</select></label>
-          <label className="text-xs font-bold">Cor<select value={filters.color} onChange={event => setFilters(current => ({ ...current, color: event.target.value, size: '' }))} className="mt-1 block w-full border border-black/20 px-3 py-2 font-normal"><option value="">Todas as cores</option>{filterOptions.colors.map(color => <option key={color} value={color}>{color}</option>)}</select></label>
-          <label className="text-xs font-bold">Tamanho<select value={filters.size} onChange={event => setFilters(current => ({ ...current, size: event.target.value }))} className="mt-1 block w-full border border-black/20 px-3 py-2 font-normal"><option value="">Todos os tamanhos</option>{filterOptions.sizes.map(size => <option key={size} value={size}>{size}</option>)}</select></label>
-
-          <label className="text-xs font-bold">Ordenação<select value={filters.sortBy} onChange={event => setFilters(current => ({ ...current, sortBy: event.target.value as InventoryAuditFilters['sortBy'] }))} className="mt-1 block w-full border border-black/20 px-3 py-2 font-normal"><option value="product">Produto, cor e tamanho</option><option value="size">Tamanho, produto e cor</option></select></label>
-          <button type="button" onClick={() => setFilters({ stockType: 'plain', search: '', productSlug: '', baseModel: '', color: '', size: '', situation: 'all', sortBy: 'product' })} className="self-end border border-black px-3 py-2 text-xs font-black uppercase">Limpar filtros</button>
-        </div>
-        </details>
-        <p className="text-xs text-gray-600">{visibleRows.length} de {rows.length} variações · tamanhos na ordem P → M → G → GG, mantendo cada produto e cor juntos. Os filtros não apagam as contagens preenchidas.</p>
-      </section>
-      {inventoryError && <p role="alert" className="text-red-700 text-sm">{inventoryError}</p>}
-      {overviewError && <p role="alert" className="text-red-700 text-sm">{overviewError}</p>}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <Metric label="Variações cadastradas" value={visibleRows.length} />
-        <Metric label="Variações contadas" value={countedRows.length} />
-        <Metric label="Divergências" value={differences.length} danger={differences.length > 0} />
-      </div>
-
-      <section className="border border-black/10 bg-white p-4 space-y-3">
-        <h2 className="font-black uppercase text-sm">Peças personalizadas vinculadas aos pedidos</h2>
-        <div className="grid gap-3 sm:grid-cols-3">{[['in_production', 'Em produção'], ['ready', 'Prontas aguardando envio'], ['cancelled', 'Personalizadas de pedidos cancelados']].map(([status, label]) => <Metric key={status} label={label} value={production.filter(item => item.status === status).reduce((sum, item) => sum + item.items.reduce((total: number, line: any) => total + Number(line.quantity || 0), 0), 0)} />)}</div>
-        {production.map(item => <p className="text-xs" key={item.id}>Pedido #{item.orderId}: {item.items.map((line: any) => `${line.quantity} × ${line.name} · ${line.color} ${line.size}`).join('; ')} · {item.status === 'ready' ? 'Pronto' : item.status === 'cancelled' ? 'Cancelado — peça preservada' : 'Em produção'}</p>)}
-      </section>
-      <section className="border border-black/10 bg-white p-4 space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div><p className="text-[10px] font-black uppercase tracking-widest text-[#a17a00]">Consulta operacional</p><h2 className="text-base font-black uppercase">Saldo, reposição e giro</h2><p className="mt-1 text-xs text-gray-600">Indicadores das peças incluídas nos filtros atuais.</p></div>
-        </div>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Metric label="Saldo físico" value={physical} />
-          <Metric label="Reservado" value={reserved} />
-          <Metric label="Disponível" value={available} />
-          <Metric label="Valor em estoque" value={loadingCosts || costError ? '—' : formatMoney(valueCents / 100)} />
-          <Metric label="Repor agora" value={alerts} danger={alerts > 0} />
-          <Metric label="Saídas · 7 dias" value={periodTotals.totals[7] || 0} />
-          <Metric label="Saídas · 30 dias" value={periodTotals.totals[30] || 0} />
-        </div>
-        {costError ? <p role="alert" className="text-xs">{costError}</p> : missingCost && <p className="text-xs">Valor parcial. Há peças com saldo e sem custo cadastrado.</p>}
-        <div className="grid gap-3 text-xs sm:grid-cols-3"><Insight icon={<TrendingDown size={16} />} label="Repor" text={`${alerts} variação(ões) no mínimo ou abaixo.`} /><Insight icon={<TrendingUp size={16} />} label="Mais saiu em 30 dias" text={periodTotals.topRow ? `${periodTotals.topRow.productName} · ${periodTotals.topRow.color} ${periodTotals.topRow.size}` : 'Ainda não há saídas registradas no período.'} /><Insight icon={<PackageSearch size={16} />} label="Visão anual" text={`${periodTotals.totals[90] || 0} saídas em 90 dias · ${periodTotals.totals[365] || 0} em 1 ano.`} /></div>
-      </section>
-
-      {visibleRows.length === 0 && !loading ? (
-        <div className="border-2 border-dashed border-amber-400 bg-amber-50 p-8 text-center">
-          <AlertTriangle className="mx-auto text-amber-700 mb-2" />
-          <p className="font-black uppercase text-sm">{rows.length ? 'Nenhuma variação encontrada' : 'Cadastre os produtos e as variações primeiro'}</p>
-          <p className="text-xs text-amber-900 mt-1">{rows.length ? 'Ajuste a busca ou limpe os filtros. As contagens já preenchidas continuam guardadas nesta tela.' : 'Depois, esta tela vira a rotina mensal de conferência física.'}</p>
-        </div>
-      ) : (
-        <div className="bg-white border border-black/10 overflow-x-auto">
-          <div className="p-3 border-b border-black/10 flex justify-end">
-            <button disabled={locked} onClick={setSystemAsCount} className="inline-flex items-center gap-2 border border-black px-3 py-2 text-[10px] font-black uppercase hover:bg-black hover:text-white"><RefreshCw size={14} /> Preencher saldos já conferidos</button>
-          </div>
-          <table className="w-full min-w-[720px] text-left">
-            <thead className="bg-black text-white text-[10px] uppercase tracking-wider"><tr><th className="p-3">Produto</th><th className="p-3">Cor</th><th className="p-3">Tam.</th><th className="p-3">Físico</th><th className="p-3">Reservado</th><th className="p-3">Disponível</th><th className="p-3">Contagem física</th><th className="p-3">Diferença</th><th className="p-3">Ação</th></tr></thead>
-            <tbody className="divide-y divide-black/10 text-sm">
-              {visibleRows.map(row => {
-                const key = `${row.productSlug}:${row.variantKey}`;
-                const hasCount = hasInventoryCount(row, counts);
-                const counted = hasCount ? numberOrZero(counts[key]) : null;
-                const difference = counted === null ? null : counted - row.systemQuantity;
-                return <tr key={key} className={difference === null || difference === 0 ? '' : 'bg-amber-50'}>
-                  <td className="p-3"><span className="block font-black">{row.productName}</span><span className="mt-0.5 block font-mono text-[10px] text-gray-500">{row.productCode}</span></td><td className="p-3">{row.color}{row.outsideColorChart && <small className="block text-amber-800">Cor fora da ficha · conferir</small>}{colorSizes.has(JSON.stringify([row.productSlug, row.color, row.size])) && <small className="block">Cadastro original · {row.variantKey}</small>}</td><td className="p-3">{row.size}</td><td className="p-3 font-mono">{row.systemQuantity}{!row.countVerified && <span className="block text-[9px] text-amber-700">Pronta entrega a conferir</span>}</td><td className="p-3 font-mono">{row.reservedQuantity}</td><td className="p-3 font-mono">{row.availableQuantity}</td>
-                  <td className="p-3"><input aria-label={`Contagem física ${row.productName} ${row.productCode} ${row.color} ${row.size}`} disabled={locked} inputMode="numeric" min="0" type="number" value={counts[key] ?? ''} onChange={event => {
-                    const value = event.target.value;
-                    if (value !== '' && (!/^\d+$/.test(value) || Number(value) > 100000)) return;
-                    edits.current.set(key, { expectedPhysicalQuantity: row.systemQuantity, idempotencyKey: crypto.randomUUID() });
-                    setCounts(current => ({ ...current, [key]: value }));
-                  }} className="w-24 border border-black/20 px-2 py-1.5 font-mono" /></td>
-                  <td className="p-3 font-mono font-black">{difference === null ? '—' : difference === 0 ? <span className="text-emerald-700">Confere</span> : `${difference > 0 ? '+' : ''}${difference}`}</td>
-                  <td className="p-3"><button disabled={locked || !hasCount || difference === 0 || savingKey === key} onClick={() => saveRow(row)} className="inline-flex items-center gap-1 bg-black text-[#eab308] disabled:opacity-40 px-3 py-2 text-[9px] font-black uppercase"><Save size={13} /> {savingKey === key ? 'Salvando' : 'Ajustar'}</button></td>
-                </tr>;
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+      </div></details>
       <section className="border border-black/10 bg-white overflow-x-auto">
         <div className="border-b border-black/10 p-4"><h2 className="text-sm font-black uppercase">Histórico recente de estoque</h2><p className="text-[10px] text-gray-500">Últimos lançamentos oficiais: entradas, reservas, consumo, saídas e ajustes.</p></div>
         <table className="w-full min-w-[650px] text-left text-xs"><thead className="bg-black text-white text-[9px] uppercase"><tr><th className="p-3">Data</th><th className="p-3">Produto / variação</th><th className="p-3">Movimento</th><th className="p-3">Qtd.</th><th className="p-3">Motivo</th></tr></thead><tbody className="divide-y divide-black/10">{periodTotals.recent.map(movement => <tr key={movement.id}><td className="p-3">{formatMovementDate(movement.createdAt || movement.timestamp)}</td><td className="p-3 font-bold">{movement.productSlug || '—'} · {movement.variantKey || '—'}</td><td className="p-3 uppercase">{String(movement.type || 'ajuste').replace(/_/g, ' ')}</td><td className="p-3 font-mono">{Number(movement.quantity || 0)}</td><td className="p-3 text-gray-500">{movement.reason || '—'}</td></tr>)}</tbody></table>
       </section>
-      <div className="border border-black/10 bg-white p-4 space-y-2"><button disabled={locked || allCountedRows.length === 0 || Boolean(overviewError)} onClick={saveMonthlyCount} className="bg-black text-[#eab308] px-4 py-3 text-xs font-black uppercase disabled:opacity-40">{savingCount ? 'Salvando contagem...' : 'Salvar contagem mensal'}</button><p className="text-xs text-gray-500">Salva as {allCountedRows.length} variações preenchidas, inclusive as ocultas pelos filtros, e as peças em produção. O saldo físico só muda quando você usa “Ajustar”.</p>{latestCount && <p className="text-xs">Última contagem salva: {formatMovementDate(latestCount.capturedAt)} · {latestCount.countedVariants ?? latestCount.lines?.length ?? 0} variações · {latestCount.differenceCount} diferenças.</p>}</div>
       <p className="text-[10px] text-gray-500">Cada ajuste é registrado como inventário físico de {reference || 'referência não informada'} no histórico de estoque.</p>
     </section>
   );
 }
 
-function FilterButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) { return <button type="button" aria-pressed={active} onClick={onClick} className={`px-3 py-2 text-[9px] font-black uppercase ${active ? 'bg-black text-[#eab308]' : 'border border-black/10 text-gray-600'}`}>{children}</button>; }
+function FilterButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) { return <button type="button" aria-pressed={active} onClick={onClick} className={`min-h-10 rounded px-3 py-2 text-xs font-black uppercase ${active ? 'bg-black text-[#eab308]' : 'border border-black/10 text-gray-600'}`}>{children}</button>; }
 function Insight({ icon, label, text }: { icon: React.ReactNode; label: string; text: string }) { return <div className="flex gap-2 border border-black/10 p-3"><span className="text-[#a17a00]">{icon}</span><div><p className="text-[9px] font-black uppercase">{label}</p><p className="mt-1 text-gray-600">{text}</p></div></div>; }
 function formatMovementDate(value: unknown) { const raw: any = value; const date = typeof raw === 'string' ? new Date(raw) : raw?.toDate ? raw.toDate() : typeof raw?.seconds === 'number' ? new Date(raw.seconds * 1000) : null; return date && !Number.isNaN(date.getTime()) ? date.toLocaleString('pt-BR') : '—'; }
 
