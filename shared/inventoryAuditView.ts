@@ -102,3 +102,12 @@ export function selectInventoryRows<T extends InventoryAuditRow>(rows: T[], filt
       || collator.compare(a.variantKey, b.variantKey);
   });
 }
+
+/** The owner confirmed that Zin is a misspelling of Zimm. Never guess unknown suppliers. */
+export function canonicalInventorySupplier(value: unknown): string {
+  const name = String(value ?? '').trim();
+  const key = normalized(name);
+  if (key === 'zin' || key === 'zimm') return 'Zimm';
+  if (key === 'tiggas') return 'Tiggas';
+  return '';
+}
