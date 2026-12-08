@@ -12,6 +12,7 @@ export type InventoryAuditRow = {
   stockType: 'plain' | 'printed';
   stockFamily?: string;
   collar?: string;
+  supplier?: string;
 };
 
 export type InventoryAuditFilters = {
@@ -22,7 +23,8 @@ export type InventoryAuditFilters = {
   color: string;
   size: string;
   situation: 'all' | 'positive' | 'zero' | 'reserved' | 'unverified' | 'counted' | 'uncounted' | 'difference';
-  sortBy: 'product' | 'size';
+  sortBy: 'product' | 'product-desc' | 'size' | 'color' | 'stock-asc' | 'stock-desc' | 'difference' | 'uncounted';
+  supplier?: string;
   stockFamily?: string;
   collar?: string;
 };
@@ -60,13 +62,14 @@ export function selectInventoryRows<T extends InventoryAuditRow>(rows: T[], filt
   const words = normalized(filters.search).split(/\s+/).filter(Boolean);
   return rows.filter(row => {
     if (filters.stockFamily && row.stockFamily !== filters.stockFamily) return false;
+    if (filters.supplier && row.supplier !== filters.supplier) return false;
     if (filters.collar && row.collar !== filters.collar) return false;
     if (filters.stockType !== 'all' && row.stockType !== filters.stockType) return false;
     if (filters.productSlug && row.productSlug !== filters.productSlug) return false;
     if (filters.baseModel && row.baseModel !== filters.baseModel) return false;
     if (filters.color && row.color !== filters.color) return false;
     if (filters.size && row.size !== filters.size) return false;
-    if (words.length && !words.every(word => normalized([row.productName, row.productCode, row.baseModel, row.color, row.size].join(' ')).includes(word))) return false;
+    if (words.length && !words.every(word => normalized([row.productName, row.productCode, row.baseModel, row.color, row.size, row.supplier || '', row.variantKey, row.productSlug].join(' ')).includes(word))) return false;
     const counted = hasInventoryCount(row, counts);
     switch (filters.situation) {
       case 'positive': return row.systemQuantity > 0;
@@ -83,10 +86,19 @@ export function selectInventoryRows<T extends InventoryAuditRow>(rows: T[], filt
       const sizeDifference = compareInventorySizes(a.size, b.size);
       if (sizeDifference) return sizeDifference;
     }
-    return collator.compare(a.productName, b.productName)
+    if (filters.sortBy === 'color') { const delta = collator.compare(a.color, b.color); if (delta) return delta; }
+    if (filters.sortBy === 'stock-asc' || filters.sortBy === 'stock-desc') { const delta = a.systemQuantity - b.systemQuantity; if (delta) return filters.sortBy === 'stock-asc' ? delta : -delta; }
+    if (filters.sortBy === 'uncounted') { const delta = Number(hasInventoryCount(a, counts)) - Number(hasInventoryCount(b, counts)); if (delta) return delta; }
+    if (filters.sortBy === 'difference') {
+      const magnitude = (row: T) => hasInventoryCount(row, counts) ? Math.abs(Number(counts[inventoryCountKey(row)]) - row.systemQuantity) : -1;
+      const delta = magnitude(b) - magnitude(a); if (delta) return delta;
+    }
+    const byProduct = collator.compare(a.productName, b.productName);
+    return (filters.sortBy === 'product-desc' ? -byProduct : byProduct)
       || collator.compare(a.productCode, b.productCode)
       || collator.compare(a.productSlug, b.productSlug)
       || collator.compare(a.color, b.color)
-      || compareInventorySizes(a.size, b.size);
+      || compareInventorySizes(a.size, b.size)
+      || collator.compare(a.variantKey, b.variantKey);
   });
 }
