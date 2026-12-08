@@ -1,4 +1,4 @@
-import { compareInventorySizes, inventoryColorLabel, hasInventoryCount, selectInventoryRows, type InventoryAuditFilters } from '../../shared/inventoryAuditView';
+import { canonicalInventorySupplier, compareInventorySizes, inventoryColorLabel, hasInventoryCount, selectInventoryRows, type InventoryAuditFilters } from '../../shared/inventoryAuditView';
 import { STOCK_FAMILIES, stockFamily, stockCollar, stockCollarLabel, stockFamilyDefinition } from '../../shared/stockFamilies';
 import { authenticatedFetch, parseApiJson } from '../lib/api';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -41,6 +41,10 @@ const numberOrZero = (value: string) => Math.max(0, Math.trunc(Number(value) || 
  * so every difference remains traceable in the inventory audit trail. */
 export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?: string }) {
   const { inventory, products, loading, error: inventoryError } = useInventory({ administrative: true });
+  const [maintenanceBusy, setMaintenanceBusy] = useState(false);
+  const [maintenanceMessage, setMaintenanceMessage] = useState('');
+  const [resetPreview, setResetPreview] = useState<{ token: string; products: number; variants: number; units: number; blockers: string[] } | null>(null);
+  const [resetConfirmation, setResetConfirmation] = useState('');
   const [counts, setCounts] = useState<Record<string, string>>({});
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [reference, setReference] = useState(() => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit' }).format(new Date()));
@@ -132,10 +136,10 @@ export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?
         unitCostCents: Number.isFinite(unitCost) && unitCost > 0 ? Math.round(unitCost * 100) : null,
         active: variant?.active !== false && !product.rangeArchived && !['archived', 'inactive'].includes(product.status),
         productSlug,
-        productName: [product?.name || productSlug, stockCollarLabel(product), product?.supplierName].filter(Boolean).join(' · '),
+        productName: [product?.name || productSlug, stockCollarLabel(product), canonicalInventorySupplier(product?.supplierName) || (product?.supplierName ? 'Fornecedor a conferir' : '')].filter(Boolean).join(' · '),
         stockFamily: stockFamily(product) || '',
         collar: stockCollar(product),
-        supplier: String(product?.supplierName || '').trim(),
+        supplier: canonicalInventorySupplier(product?.supplierName),
         // The name is intentionally human-readable, while this second line
         // exposes the real catalogue identity when many variants share it.
         productCode: String(product?.sku || product?.reference || product?.slug || product?.id || productSlug),
@@ -226,7 +230,7 @@ export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?
   const countedRows = visibleRows.filter(row => hasInventoryCount(row, counts));
   const differences = countedRows.filter(row => numberOrZero(counts[`${row.productSlug}:${row.variantKey}`]) !== row.systemQuantity);
 
-  const locked = savingCount || savingKey !== null;
+  const locked = savingCount || savingKey !== null || maintenanceBusy;
   const confirmedRows = visibleRows.filter(row => row.countVerified || row.stockType === 'plain');
   const physical = confirmedRows.reduce((sum, row) => sum + row.systemQuantity, 0);
   const reserved = confirmedRows.reduce((sum, row) => sum + row.reservedQuantity, 0);
@@ -244,6 +248,42 @@ export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?
     return duplicates;
   }, [rows]);
 
+  const repairSuppliers = async () => {
+    if (busy.current) return;
+    busy.current = true; setMaintenanceBusy(true); setMaintenanceMessage('');
+    try {
+      const response = await authenticatedFetch('/api/admin/garment-models/repair-suppliers', { method: 'POST' });
+      const data = await parseApiJson<any>(response);
+      if (!response.ok) throw new Error(data.error || 'Falha na correção.');
+      setMaintenanceMessage(`${data.corrected} produtos e ${data.sourceChanges} fichas corrigidos. ${data.unknown} fornecedores não identificados para conferência.`);
+      toast.success('Fornecedores revisados.');
+    } catch (error: any) { setMaintenanceMessage(error.message || 'Falha na correção.'); }
+    finally { busy.current = false; setMaintenanceBusy(false); }
+  };
+  const loadResetPreview = async () => {
+    if (busy.current) return;
+    busy.current = true; setMaintenanceBusy(true); setResetPreview(null); setResetConfirmation(''); setMaintenanceMessage('');
+    try {
+      const response = await authenticatedFetch('/api/admin/garment-models/reset-preview');
+      const data = await parseApiJson<any>(response);
+      if (!response.ok) throw new Error(data.error || 'Prévia indisponível.');
+      setResetPreview(data);
+    } catch (error: any) { setMaintenanceMessage(error.message || 'Prévia indisponível.'); }
+    finally { busy.current = false; setMaintenanceBusy(false); }
+  };
+  const confirmResetStock = async () => {
+    if (!resetPreview || resetPreview.blockers.length || resetConfirmation !== 'ZERAR ESTOQUE' || busy.current) return;
+    busy.current = true; setMaintenanceBusy(true);
+    try {
+      const response = await authenticatedFetch('/api/admin/garment-models/reset-stock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: resetPreview.token, confirmation: resetConfirmation }) });
+      const data = await parseApiJson<any>(response);
+      if (!response.ok) throw new Error(data.error || 'Falha na zeragem.');
+      setCounts({}); edits.current.clear(); countRequest.current = null;
+      setMaintenanceMessage(`Zeragem concluída: ${data.variants} variações, ${data.units} unidades retiradas do saldo. Histórico preservado.`);
+      toast.success('Estoque zerado.');
+    } catch (error: any) { setMaintenanceMessage(error.message || 'Falha na zeragem.'); }
+    finally { setResetPreview(null); setResetConfirmation(''); busy.current = false; setMaintenanceBusy(false); }
+  };
   const resetCount = () => {
     if (busy.current || !window.confirm('Limpar toda a contagem em andamento, inclusive os campos ocultos pelos filtros? Os saldos e as contagens já salvas serão preservados.')) return;
     setCounts({});
@@ -335,6 +375,22 @@ export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?
         </label>
       </header>
 
+      <div className="rounded border border-black/10 bg-white p-2 space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" disabled={locked || loading} onClick={repairSuppliers} className="min-h-10 rounded border border-black/20 px-3 text-xs font-bold disabled:opacity-40">Corrigir fornecedores</button>
+          <button type="button" disabled={locked || loading} onClick={loadResetPreview} className="min-h-10 rounded border border-red-700 px-3 text-xs font-bold text-red-700 disabled:opacity-40">Zerar estoque geral</button>
+        </div>
+        {maintenanceMessage && <p role="status" className="break-words text-xs">{maintenanceMessage}</p>}
+        {resetPreview && <div className="rounded border border-red-300 bg-red-50 p-3 space-y-2 text-sm">
+          <p className="font-black text-red-800">Zeragem real de todo o estoque, independente dos filtros</p>
+          <p>{resetPreview.products} produtos · {resetPreview.variants} variações · {resetPreview.units} unidades. Esta ação altera a disponibilidade no site e limpa a contagem em andamento. Pedidos, cadastros e histórico serão preservados.</p>
+          {resetPreview.blockers.length > 0 ? <><p className="font-bold text-red-800">Zeragem bloqueada. Resolva as pendências antes de continuar:</p><ul className="max-h-32 overflow-auto list-disc pl-5">{resetPreview.blockers.map((item, index) => <li key={index}>{item}</li>)}</ul></> : <>
+            <label className="block font-bold">Digite ZERAR ESTOQUE<input autoComplete="off" value={resetConfirmation} onChange={event => setResetConfirmation(event.target.value)} className="mt-1 block w-full rounded border border-red-300 p-2" /></label>
+            <button type="button" disabled={locked || resetConfirmation !== 'ZERAR ESTOQUE' || resetPreview.units === 0} onClick={confirmResetStock} className="min-h-11 rounded bg-red-800 text-white px-3 font-bold disabled:opacity-40">Confirmar zeragem geral</button>
+          </>}
+          <button type="button" disabled={locked} onClick={() => { setResetPreview(null); setResetConfirmation(''); }} className="min-h-10 px-3 underline">Cancelar</button>
+        </div>}
+      </div>
       <section aria-label="Filtros do inventário" className="min-w-0 rounded border border-black/10 bg-white p-2 sm:p-3 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap gap-1" role="group" aria-label="Tipo de estoque">
