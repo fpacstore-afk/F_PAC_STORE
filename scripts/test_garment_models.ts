@@ -201,3 +201,18 @@ await db.collection('pricing_workbench').doc('catalog').set({catalog:{entries:[a
 assert.equal((await initializeGarmentModels(db,'isolated')).created,1);
 assert.equal((await db.collection('products').doc('garment-dry-zimm-140-new').get()).data().baseModel,'Tradicional Dry Fit');
 console.log('PASS supplier identity, measurements, classification, atomic/idempotent duplicate unification preserving stock and reservations, HTTP JSON requests, single public source, and subsequent transfers to the surviving pool.');
+
+const { planInventoryReset } = await import('../server/services/inventoryMaintenance.service');
+const resetDoc = (id: string, variants: any) => ({ id, data: () => ({ variants }) });
+const resetDocs = [resetDoc('a', { Preto_M: { physicalQuantity: 5, reservedQuantity: 0 }, Branco_G: { physicalQuantity: 0 } }), resetDoc('b', { Preto_P: { stock: 2 } })];
+const reset = planInventoryReset(resetDocs);
+assert.equal(reset.units, 7);
+assert.equal(reset.variants, 2);
+assert.equal(reset.products, 2);
+assert.equal(reset.blockers.length, 0);
+assert.equal(planInventoryReset([...resetDocs].reverse()).token, reset.token);
+assert.notEqual(planInventoryReset([resetDoc('a', { Preto_M: { physicalQuantity: 6 } })]).token, reset.token);
+assert.ok(planInventoryReset([resetDoc('c', { Preto_G: { physicalQuantity: 2, reservedQuantity: 1 } })]).blockers.length);
+assert.ok(planInventoryReset(resetDocs, [{ id: 'active-order' }]).blockers.length);
+assert.ok(planInventoryReset([{ id: 'legacy', data: () => ({ stock: 2 }) }]).blockers.length);
+assert.ok(planInventoryReset([resetDoc('invalid', { Preto_G: { physicalQuantity: -1 } })]).blockers.length);
