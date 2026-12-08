@@ -41,6 +41,7 @@ const numberOrZero = (value: string) => Math.max(0, Math.trunc(Number(value) || 
  * so every difference remains traceable in the inventory audit trail. */
 export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?: string }) {
   const { inventory, products, loading, error: inventoryError } = useInventory({ administrative: true });
+  const supplierRepairAttempted = useRef(false);
   const [maintenanceBusy, setMaintenanceBusy] = useState(false);
   const [maintenanceMessage, setMaintenanceMessage] = useState('');
   const [resetPreview, setResetPreview] = useState<{ token: string; products: number; variants: number; units: number; blockers: string[] } | null>(null);
@@ -260,6 +261,12 @@ export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?
     } catch (error: any) { setMaintenanceMessage(error.message || 'Falha na correção.'); }
     finally { busy.current = false; setMaintenanceBusy(false); }
   };
+  useEffect(() => {
+    if (loading || inventoryError || supplierRepairAttempted.current || busy.current) return;
+    if (!products.some((product: any) => canonicalInventorySupplier(product.supplierName) && canonicalInventorySupplier(product.supplierName) !== product.supplierName)) return;
+    supplierRepairAttempted.current = true;
+    void repairSuppliers();
+  }, [products, loading, inventoryError, maintenanceBusy]);
   const loadResetPreview = async () => {
     if (busy.current) return;
     busy.current = true; setMaintenanceBusy(true); setResetPreview(null); setResetConfirmation(''); setMaintenanceMessage('');
