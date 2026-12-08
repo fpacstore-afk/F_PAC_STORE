@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { compareInventorySizes, hasInventoryCount, inventoryCountKey, selectInventoryRows, type InventoryAuditFilters, type InventoryAuditRow } from '../shared/inventoryAuditView';
+import { canonicalInventorySupplier, compareInventorySizes, hasInventoryCount, inventoryCountKey, selectInventoryRows, type InventoryAuditFilters, type InventoryAuditRow } from '../shared/inventoryAuditView';
 
 const filters: InventoryAuditFilters = { stockType: 'all', search: '', productSlug: '', baseModel: '', color: '', size: '', situation: 'all', sortBy: 'product' };
 const row = (slug: string, size: string, overrides: Partial<InventoryAuditRow> = {}): InventoryAuditRow => ({ productSlug: slug, productName: 'Camiseta F PAC', productCode: slug, baseModel: 'Tradicional Suedine', variantKey: `Preto_${size}`, color: 'Preto', size, systemQuantity: 0, reservedQuantity: 0, countVerified: false, stockType: 'printed', ...overrides });
@@ -52,3 +52,8 @@ assert.deepEqual(selectInventoryRows(operationalRows, { ...filters, search: 'tig
 assert.equal(draftCounts[inventoryCountKey(operationalRows[0])], '0');
 assert.deepEqual(operationalRows.map(item => item.systemQuantity), [9, 2, 0]);
 console.log('PASS operational sorting, supplier/SKU search and count preservation.');
+
+assert.equal(canonicalInventorySupplier('Zin'), 'Zimm');
+assert.equal(canonicalInventorySupplier(' ZIMM '), 'Zimm');
+assert.equal(canonicalInventorySupplier('tiggas'), 'Tiggas');
+assert.equal(canonicalInventorySupplier('unknown'), '', 'never assume an unknown source');
