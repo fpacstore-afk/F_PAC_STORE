@@ -4,6 +4,7 @@ import { GarmentModelStockPanel } from './admin/GarmentModelStockPanel';
 import { StockFamilyOverview } from './admin/StockFamilyOverview';
 import { stockFamily, stockCollarLabel, isOperationalStockProduct, summarizeStockFamilies, type StockFamilyId } from '../../shared/stockFamilies';
 import { countedReadyInventory } from '../../shared/sharedGarmentStock';
+import { inventoryColorLabel } from '../../shared/inventoryAuditView';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { 
@@ -1737,7 +1738,8 @@ export function AdminStockCenter() {
                           <div key={color.name} className="border border-neutral-100 p-3 bg-neutral-50/50 space-y-2">
                             <div className="flex items-center gap-2">
                               <span className="w-3 h-3 rounded-full border border-black/10 inline-block" style={{ backgroundColor: color.hex }} />
-                              <span className="text-[10px] font-black uppercase tracking-widest text-neutral-800">{color.name}</span>
+                              <span className="text-[10px] font-black uppercase tracking-widest text-neutral-800">{inventoryColorLabel(color.name)}</span>
+                              {color.name !== inventoryColorLabel(color.name) && <span className="text-[9px] text-neutral-500">Chave antiga: {color.name}</span>}
                             </div>
 
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">

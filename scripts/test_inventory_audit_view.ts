@@ -1,9 +1,24 @@
 import assert from 'node:assert/strict';
-import { compareInventorySizes, hasInventoryCount, inventoryCountKey, selectInventoryRows, type InventoryAuditFilters, type InventoryAuditRow } from '../shared/inventoryAuditView';
+import { compareInventorySizes, hasInventoryCount, inventoryCountKey, inventoryColorLabel, uniqueNavyInventoryVariants, uniqueNavyProductColors, selectInventoryRows, type InventoryAuditFilters, type InventoryAuditRow } from '../shared/inventoryAuditView';
 import { INVENTORY_PRODUCT_FAMILIES, inventoryProductFamily } from '../shared/inventoryProductFamily';
 import { stockCollar } from '../shared/stockFamilies';
 
 const filters: InventoryAuditFilters = { stockType: 'all', search: '', productSlug: '', baseModel: '', color: '', size: '', situation: 'all', sortBy: 'product' };
+for (const alias of ['Azul', 'Marinho', 'Azul Marinho', 'Azul-marinho']) assert.equal(inventoryColorLabel(alias), 'Azul Marinho');
+assert.equal(inventoryColorLabel('Azul Claro'), 'Azul claro', 'Distinct blue shades retain their identity');
+const navyVariants = {
+  Azul_G: { color: 'Azul', size: 'G', physicalQuantity: 0, reservedQuantity: 0 },
+  'Azul Marinho_G': { color: 'Azul Marinho', size: 'G', physicalQuantity: 2, reservedQuantity: 0 },
+  Marinho_M: { color: 'Marinho', size: 'M', physicalQuantity: 1, reservedQuantity: 0 },
+  'Azul Marinho_M': { color: 'Azul Marinho', size: 'M', physicalQuantity: 0, reservedQuantity: 0 },
+};
+assert.deepEqual(uniqueNavyInventoryVariants(navyVariants).map(([key]) => key), ['Azul Marinho_G', 'Marinho_M']);
+assert.equal(Object.values(navyVariants).reduce((total, variant) => total + variant.physicalQuantity, 0), 3, 'Underlying balances are untouched');
+assert.deepEqual(uniqueNavyInventoryVariants({ Azul_G: { stock: 2 }, 'Azul Marinho_G': { stock: 3 } }).map(([key]) => key), ['Azul_G', 'Azul Marinho_G'], 'Two stocked buckets must not be hidden or merged');
+assert.deepEqual(uniqueNavyInventoryVariants({ Azul_G: { stock: 0, reserved: 1 }, 'Azul Marinho_G': { stock: 0 } }).map(([key]) => key), ['Azul_G'], 'A reserved alias remains visible');
+assert.deepEqual(uniqueNavyInventoryVariants({ Azul_G: { stock: 0 }, 'Azul Marinho_G': { stock: 0 } }, key => key === 'Azul_G').map(([key]) => key), ['Azul_G', 'Azul Marinho_G'], 'A pending count on the old key cannot disappear');
+assert.deepEqual(uniqueNavyProductColors([{ name: 'Azul' }, { name: 'Azul Marinho' }, { name: 'Azul Claro' }], name => name === 'Azul' ? 1 : 0).map(color => color.name), ['Azul', 'Azul Claro'], 'Keep the technical key with stock while showing its canonical label');
+assert.deepEqual(uniqueNavyProductColors([{ name: 'Azul' }, { name: 'Azul Marinho' }], () => 0).map(color => color.name), ['Azul Marinho']);
 const row = (slug: string, size: string, overrides: Partial<InventoryAuditRow> = {}): InventoryAuditRow => ({ productSlug: slug, productName: 'Camiseta F PAC', productCode: slug, baseModel: 'Tradicional Suedine', variantKey: `Preto_${size}`, color: 'Preto', size, systemQuantity: 0, reservedQuantity: 0, countVerified: false, stockType: 'printed', ...overrides });
 const mixed = ['G', 'GG', 'M', 'P'].flatMap(size => [row('ARTE-B', size), row('ARTE-A', size)]);
 const ordered = selectInventoryRows(mixed, filters, {});

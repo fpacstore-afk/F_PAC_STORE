@@ -34,7 +34,7 @@ const letterSizes = ['RN', 'PP', 'P', 'M', 'G', 'GG', 'XG', 'XGG', 'G1', 'G2', '
 const normalized = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[-‐‑–]+/g, ' ').replace(/\s+/g, ' ').trim();
 export function inventoryColorLabel(value: string) {
   const key = normalized(value);
-  if (['marinho', 'azul marinho', 'azulmarinho'].includes(key)) return 'Azul-marinho';
+  if (['azul', 'marinho', 'azul marinho', 'azulmarinho'].includes(key)) return 'Azul Marinho';
   if (key === 'off white' || key === 'offwhite') return 'Off-white';
   if (key === 'verde' || key === 'verde militar') return 'Verde militar';
   if (key === 'marrom' || key === 'marrom cafe') return 'Marrom café';
@@ -42,6 +42,54 @@ export function inventoryColorLabel(value: string) {
   if (key === 'branca') return 'Branco';
   const name = value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR');
   return name ? name[0].toLocaleUpperCase('pt-BR') + name.slice(1) : 'Sem cor';
+}
+
+/** Hide only empty duplicate navy rows. Stock-bearing aliases always remain countable. */
+export function uniqueNavyInventoryVariants<T extends { color?: string; size?: string; physicalQuantity?: number; stock?: number; reservedQuantity?: number; reserved?: number }>(variants: Record<string, T>, preserveKey: (key: string) => boolean = () => false): Array<[string, T]> {
+  const entries = Object.entries(variants);
+  const groups = new Map<string, Array<[string, T]>>();
+  for (const [key, value] of entries) {
+    const split = key.lastIndexOf('_');
+    const color = value?.color || (split >= 0 ? key.slice(0, split) : key);
+    if (inventoryColorLabel(color) !== 'Azul Marinho') continue;
+    const size = String(value?.size || (split >= 0 ? key.slice(split + 1) : '')).trim().toUpperCase();
+    const group = groups.get(size) || [];
+    group.push([key, value]);
+    groups.set(size, group);
+  }
+  const hidden = new Set<string>();
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const stockBearing = group.filter(([, value]) => {
+      const physical = Number(value.physicalQuantity ?? value.stock ?? 0), reserved = Number(value.reservedQuantity ?? value.reserved ?? 0);
+      return !Number.isFinite(physical) || !Number.isFinite(reserved) || physical !== 0 || reserved !== 0;
+    });
+    // Two nonzero buckets may represent distinct pieces; never collapse them silently.
+    const preferred = stockBearing[0] || [...group].sort(([left], [right]) => {
+      const rank = (key: string) => /^Azul Marinho_/i.test(key) ? 0 : /^Azul-marinho_/i.test(key) ? 1 : /^Marinho_/i.test(key) ? 2 : 3;
+      return rank(left) - rank(right);
+    })[0];
+    for (const [key] of group) {
+      if (key === preferred[0] || preserveKey(key) || stockBearing.some(([stockKey]) => stockKey === key)) continue;
+      hidden.add(key);
+    }
+  }
+  return entries.filter(([key]) => !hidden.has(key));
+}
+
+/** Preserve each technical stock key while showing one navy choice when aliases are empty. */
+export function uniqueNavyProductColors<T extends { name: string }>(colors: T[], availableByColor: (name: string) => number): T[] {
+  const result: T[] = [];
+  let navyIndex = -1;
+  for (const color of colors) {
+    if (inventoryColorLabel(color.name) !== 'Azul Marinho') { result.push(color); continue; }
+    if (navyIndex < 0) { navyIndex = result.push(color) - 1; continue; }
+    const current = result[navyIndex];
+    const previousStock = availableByColor(current.name), nextStock = availableByColor(color.name);
+    if (previousStock > 0 && nextStock > 0) { result.push(color); continue; }
+    if (nextStock > previousStock || (nextStock === previousStock && color.name === 'Azul Marinho' && current.name !== 'Azul Marinho')) result[navyIndex] = color;
+  }
+  return result;
 }
 
 export const inventoryCountKey = (row: Pick<InventoryAuditRow, 'productSlug' | 'variantKey'>) => `${row.productSlug}:${row.variantKey}`;

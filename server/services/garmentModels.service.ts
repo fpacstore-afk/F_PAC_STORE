@@ -130,9 +130,9 @@ export async function initializeGarmentModels(db: any, actor: string, scope: 'al
       }));
       for (const colorName of p.sourceColors) for (const size of p.sizes) {
         const pair = inventoryColorLabel(colorName) + '_' + size;
-        if ((scope === 'navy' && inventoryColorLabel(colorName) !== 'Azul-marinho') || existingPairs.has(pair)) continue;
+        if ((scope === 'navy' && inventoryColorLabel(colorName) !== 'Azul Marinho') || existingPairs.has(pair)) continue;
         const variantKey = `${colorName}_${size}`;
-        const requiredNavy = p.garmentModelId === 'ZIM-009' && inventoryColorLabel(colorName) === 'Azul-marinho';
+        const requiredNavy = p.garmentModelId === 'ZIM-009' && inventoryColorLabel(colorName) === 'Azul Marinho';
         if (variants[variantKey] || !requiredNavy && !isGarmentVariantAllowed({ sizes: p.sizes, colors: p.sourceColors.map((name: string) => ({ name })), sourceRestrictions: p.sourceRestrictions }, variantKey)) continue;
         variants[variantKey] = { color: colorName, size, physicalQuantity: 0, stock: 0, reservedQuantity: 0, availableQuantity: 0, active: true, available: false, physicalCountVerified: false };
         existingPairs.add(pair);

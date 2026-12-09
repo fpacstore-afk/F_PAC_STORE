@@ -1,11 +1,12 @@
 import { StorefrontImage } from '../components/StorefrontImage';
 import { cartAvailabilityIssues } from '../../shared/cartAvailability';
+import { inventoryColorLabel, uniqueNavyProductColors } from '../../shared/inventoryAuditView';
 import { StorefrontPrice } from '../components/StorefrontPrice';
 import { isAdminIdentity } from '../../shared/adminIdentity';
 import { GarmentModelSelector } from '../components/GarmentModelSelector';
 import { CatalogUnavailable } from '../components/CatalogUnavailable';
 import { getProductDetailLabels, getProductVisualKind } from '../lib/productPresentation';
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useParams, Link, useNavigate, useSearchParams } from "react-router-dom";
 import { getProductBySlug, products as staticProducts } from "../data/products";
 import { STAMP_CATEGORIES, normalizeStampCategory } from "../constants/stampCategories";
@@ -567,16 +568,17 @@ export default function ProductDetail() {
     return imgs;
   })();
 
-  const visibleColors = (() => {
+  const visibleColors = useMemo(() => {
     // If the product has a parent (base template FORCE/MARK/PRIME), we prioritize the parent's colors
     // because that's where the fabric/shirt colors in the stock system are configured by the admin.
     // Otherwise, we use the product's own color list.
-    const colorsSource = (product?.parentSlug && parentProductData)
+    const colorsSource: Product['colors'] = (product?.parentSlug && parentProductData)
       ? parentProductData.colors
       : product?.colors;
 
-    return colorsSource || [];
-  })();
+    return uniqueNavyProductColors(colorsSource || [], name => (product?.sizes || []).reduce((sum, size) =>
+      sum + getStock(product?.stockAvailabilitySlug || product?.slug || '', `${name}_${size}`, product?.parentSlug), 0));
+  }, [product, parentProductData, inventory]);
 
   const itemInv = product ? inventory?.[product.stockAvailabilitySlug || product.slug] : null;
   const parentInv = product?.parentSlug
@@ -1370,7 +1372,7 @@ export default function ProductDetail() {
                               : "border-black/10 hover:border-black/30"
                           )}
                           style={{ backgroundColor: color.hex }}
-                          title={color.name}
+                          title={inventoryColorLabel(color.name)}
                         >
                           {isChosen && (
                             <span className={cn(
@@ -2173,7 +2175,7 @@ export default function ProductDetail() {
                           className="w-3.5 h-3.5 rounded-full border border-black/15 shadow-xs"
                           style={{ backgroundColor: color.hex }}
                         />
-                        {color.name}
+                        {inventoryColorLabel(color.name)}
                       </button>
                     );
                   })}
@@ -2332,7 +2334,7 @@ export default function ProductDetail() {
                             Modo Visualização
                           </span>
                           <span className="text-[10px] font-black uppercase text-zinc-800 mt-0.5">
-                            Cor: {selectedColor || "Padrão"}
+                            Cor: {selectedColor ? inventoryColorLabel(selectedColor) : "Padrão"}
                           </span>
                         </div>
 

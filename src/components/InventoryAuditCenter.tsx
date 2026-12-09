@@ -1,4 +1,4 @@
-import { compareInventorySizes, inventoryColorLabel, hasInventoryCount, selectInventoryRows, type InventoryAuditFilters } from '../../shared/inventoryAuditView';
+import { compareInventorySizes, inventoryColorLabel, uniqueNavyInventoryVariants, hasInventoryCount, selectInventoryRows, type InventoryAuditFilters } from '../../shared/inventoryAuditView';
 import { stockCollar, stockCollarLabel, stockFamilyDefinition } from '../../shared/stockFamilies';
 import { INVENTORY_PRODUCT_FAMILIES, inventoryProductFamily } from '../../shared/inventoryProductFamily';
 import { authenticatedFetch, parseApiJson } from '../lib/api';
@@ -164,18 +164,18 @@ export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?
     Object.entries(inventory).forEach(([productSlug, item]: [string, any]) => {
       const product = knownProducts.get(productSlug);
       const variants = item?.variants || {};
-      Object.entries(variants).forEach(([variantKey, variant]: [string, any]) => {
+      uniqueNavyInventoryVariants(variants, variantKey => (counts[`${productSlug}:${variantKey}`] ?? '').trim() !== '').forEach(([variantKey, variant]: [string, any]) => {
         addRow(productSlug, product, variantKey, variant?.physicalQuantity ?? variant?.stock ?? 0, variant);
       });
     });
 
     // Physical counts use only authoritative inventory, never duplicated catalog capacity.
     return entries;
-  }, [inventory, products, costsByProductId]);
+  }, [inventory, products, costsByProductId, counts]);
 
   const hasProducts = products.length > 0;
   const navyProduct = products.find(p => p.productFinish === 'plain' && p.garmentModelId === 'ZIM-009' && !p.rangeArchived && !['inactive','archived'].includes(p.status));
-  const navySizes = new Set(rows.filter(row => navyProduct && [navyProduct.slug, navyProduct.id].includes(row.productSlug) && row.color === 'Azul-marinho').map(row => row.size));
+  const navySizes = new Set(rows.filter(row => navyProduct && [navyProduct.slug, navyProduct.id].includes(row.productSlug) && row.color === 'Azul Marinho').map(row => row.size));
   const navyReady = ['P', 'M', 'G', 'GG'].every(size => navySizes.has(size));
   useEffect(() => {
     if (loading || inventoryError || !hasProducts || navyReady) { setGradeError(''); return; }
