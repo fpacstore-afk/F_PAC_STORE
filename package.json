@@ -87,6 +87,7 @@
     "test:financial-goal-settings": "node --import tsx scripts/test_financial_goal_settings.ts",
     "test:production-notification-status": "NODE_ENV=test node --import tsx scripts/test_production_notification_status.ts",
     "test:inventory-audit-view": "node --import tsx scripts/test_inventory_audit_view.ts",
+    "test:zero-inventory": "NODE_ENV=test node --import tsx scripts/test_zero_inventory.ts",
     "test:catalog-product-costs": "NODE_ENV=test node --import tsx scripts/test_catalog_product_costs.ts",
     "test:ranking-gifts": "NODE_ENV=test node --import tsx scripts/test_ranking_gifts.ts",
     "test:mei-revenue-preview": "node --import tsx scripts/test_mei_revenue_preview.ts",

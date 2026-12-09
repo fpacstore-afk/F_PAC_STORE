@@ -8,6 +8,7 @@ import { getCompanyCashRegister, resetCompanyCashRegister } from './server/servi
 import { SECURITY_HEADERS } from './shared/securityHeaders.js';
 import { denyPrivateFiles } from './server/middleware/privateFiles.js';
 import { correctRecordedPaymentController } from './server/controllers/paymentCorrection.controller.js';
+import { createZeroInventoryControllers } from './server/controllers/zeroInventory.controller.js';
 import { sharedRequestLimit, safeApiError } from './server/middleware/requestSecurity.js';
 import { validatePublicShippingQuote } from './server/services/publicShippingQuote.js';
 import { listStockComponents, saveStockComponent, prepareStockProductCost } from './server/controllers/stockComponents.controller.js';
@@ -827,6 +828,17 @@ async function authorizeStockDestructiveAction(code: unknown) {
   if (!snapshot.exists) throw new Error('PASSWORD_NOT_CONFIGURED');
   if (!hasValidStockAuthorizationCode(snapshot.data(), String(code || ''))) throw new Error('INVALID_PASSWORD');
 }
+
+const zeroInventory = createZeroInventoryControllers();
+apiRouter.get('/admin/stock/zero-all/preview', adminApiLimiter, authenticateAdmin, zeroInventory.preview);
+apiRouter.post('/admin/stock/zero-all', adminApiLimiter, authenticateAdmin, async (req, res) => {
+  try { await authorizeStockDestructiveAction(req.body?.authorizationCode); }
+  catch (error: any) {
+    if (error.message === 'PASSWORD_NOT_CONFIGURED') return res.status(409).json({ error: 'Defina primeiro a senha de proteção do estoque na aba Estoque.' });
+    return res.status(403).json({ error: 'Senha de proteção do estoque inválida.' });
+  }
+  return zeroInventory.execute(req, res);
+});
 
 async function deleteReferencesInBatches(refs: any[]) {
   const dbInstance = getDb();

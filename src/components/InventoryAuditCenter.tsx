@@ -3,7 +3,7 @@ import { STOCK_FAMILIES, stockFamily, stockCollar, stockCollarLabel, stockFamily
 import { authenticatedFetch, parseApiJson } from '../lib/api';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { collection, onSnapshot } from 'firebase/firestore';
-import { ClipboardCheck, RefreshCw, Save, AlertTriangle, CheckCircle2, TrendingDown, TrendingUp, PackageSearch } from 'lucide-react';
+import { ClipboardCheck, RefreshCw, Save, AlertTriangle, CheckCircle2, TrendingDown, TrendingUp, PackageSearch, RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useFinancialPrivacy } from '../context/FinancialPrivacyContext';
 import { usePrivateProductCosts } from '../hooks/usePrivateProductCosts';
@@ -54,6 +54,14 @@ export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?
   const [overviewError, setOverviewError] = useState('');
   const [latestCount, setLatestCount] = useState<any>(null);
   const [savingCount, setSavingCount] = useState(false);
+  const [zeroOpen, setZeroOpen] = useState(false);
+  const [zeroing, setZeroing] = useState(false);
+  const [zeroLoading, setZeroLoading] = useState(false);
+  const [zeroPreview, setZeroPreview] = useState<{ documents: number; variants: number; pieces: number; reserved: number; fingerprint: string } | null>(null);
+  const [zeroError, setZeroError] = useState('');
+  const [zeroCode, setZeroCode] = useState('');
+  const [zeroConfirmation, setZeroConfirmation] = useState('');
+  const [zeroPasswordConfigured, setZeroPasswordConfigured] = useState(true);
   const busy = useRef(false);
   const edits = useRef(new Map<string, { expectedPhysicalQuantity: number; idempotencyKey: string }>());
   const countRequest = useRef<{ signature: string; id: string } | null>(null);
@@ -226,7 +234,7 @@ export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?
   const countedRows = visibleRows.filter(row => hasInventoryCount(row, counts));
   const differences = countedRows.filter(row => numberOrZero(counts[`${row.productSlug}:${row.variantKey}`]) !== row.systemQuantity);
 
-  const locked = savingCount || savingKey !== null;
+  const locked = savingCount || savingKey !== null || zeroing;
   const confirmedRows = visibleRows.filter(row => row.countVerified || row.stockType === 'plain');
   const physical = confirmedRows.reduce((sum, row) => sum + row.systemQuantity, 0);
   const reserved = confirmedRows.reduce((sum, row) => sum + row.reservedQuantity, 0);
@@ -324,16 +332,66 @@ export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?
     }
   };
 
+  const openZeroStock = async () => {
+    if (locked || busy.current) return;
+    setZeroOpen(true); setZeroPreview(null); setZeroError(''); setZeroCode(''); setZeroConfirmation(''); setZeroLoading(true);
+    try {
+      const [previewResponse, passwordResponse] = await Promise.all([
+        authenticatedFetch('/api/admin/stock/zero-all/preview'),
+        authenticatedFetch('/api/admin/stock/destructive-authorization')
+      ]);
+      const [preview, password] = await Promise.all([parseApiJson<any>(previewResponse), parseApiJson<any>(passwordResponse)]);
+      if (!previewResponse.ok || !passwordResponse.ok) throw new Error(preview.error || password.error || 'Não foi possível conferir o estoque.');
+      setZeroPreview(preview); setZeroPasswordConfigured(password.configured === true);
+    } catch (error: any) { setZeroError(error.message || 'Não foi possível conferir os saldos.'); }
+    finally { setZeroLoading(false); }
+  };
+
+  const confirmZeroStock = async () => {
+    if (!zeroPreview || zeroing || zeroPreview.reserved || zeroConfirmation !== 'ZERAR ESTOQUE' || !zeroCode.trim()) return;
+    busy.current = true; setZeroing(true); setZeroError('');
+    try {
+      const response = await authenticatedFetch('/api/admin/stock/zero-all', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fingerprint: zeroPreview.fingerprint, authorizationCode: zeroCode })
+      });
+      const result = await parseApiJson<any>(response);
+      if (!response.ok) throw new Error(result.error || 'Não foi possível zerar o estoque.');
+      setCounts({}); edits.current.clear(); countRequest.current = null;
+      setFilters({ stockType: 'all', search: '', productSlug: '', baseModel: '', color: '', size: '', situation: 'all', sortBy: 'product' });
+      setZeroOpen(false); setZeroCode(''); setZeroConfirmation('');
+      toast.success(`${result.variants} variações conferidas; saldos físicos zerados. Produtos, custos e pedidos preservados.`);
+    } catch (error: any) { setZeroError(error.message || 'Não foi possível zerar o estoque.'); setZeroPreview(null); }
+    finally { busy.current = false; setZeroing(false); }
+  };
+
   return (
     <section className="min-w-0 max-w-full space-y-5">
       <header className="bg-black text-white px-3 py-2 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="flex items-center gap-2 text-sm font-black uppercase"><ClipboardCheck size={17} className="text-[#eab308]" /> Inventário físico</h1>
         </div>
+        <div className="flex flex-wrap items-end gap-2">
+        <button type="button" onClick={openZeroStock} disabled={locked || loading || Boolean(inventoryError)} className="inline-flex min-h-10 items-center gap-2 border border-rose-400/70 px-3 text-xs font-black uppercase text-rose-200 hover:bg-rose-900/40 disabled:opacity-40"><RotateCcw size={15} /> Zerar estoque</button>
         <label className="text-[10px] font-black uppercase tracking-wider text-white/70">Referência
           <input aria-label="Referência do inventário" type="month" disabled={locked} value={reference} onChange={event => { if (allCountedRows.length && !window.confirm('Trocar de mês e limpar a contagem em andamento?')) return; setReference(event.target.value); setCounts({}); edits.current.clear(); countRequest.current = null; setLatestCount(null); }} className="block max-w-full bg-white text-black px-2 py-1 text-xs font-mono" />
         </label>
+        </div>
       </header>
+
+      {zeroOpen && <div role="presentation" className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 p-4">
+        <div role="dialog" aria-modal="true" aria-labelledby="zero-inventory-title" className="w-full max-w-lg space-y-4 rounded bg-white p-5 text-black shadow-2xl">
+          <div><h2 id="zero-inventory-title" className="text-xl font-black uppercase">Zerar estoque de todos os produtos</h2><p className="mt-2 text-sm">Esta ação zera os saldos físicos de todas as variações, inclusive as ocultas pelos filtros. Produtos, preços, custos, pedidos e histórico permanecem cadastrados.</p></div>
+          {zeroLoading ? <p role="status" className="text-sm">Conferindo os saldos...</p> : zeroPreview && <div className="rounded border border-amber-300 bg-amber-50 p-3 text-sm"><strong>{zeroPreview.pieces} peças</strong> em {zeroPreview.variants} variações · {zeroPreview.documents} cadastros de estoque.<br />{zeroPreview.reserved ? <strong className="text-red-800">Há {zeroPreview.reserved} peças reservadas. Resolva os pedidos antes de zerar.</strong> : 'Nenhuma peça reservada. A operação será registrada no histórico.'}</div>}
+          {zeroError && <p role="alert" className="text-sm font-bold text-red-700">{zeroError} <button type="button" className="underline" onClick={openZeroStock}>Atualizar prévia</button></p>}
+          {!zeroPasswordConfigured && <p className="text-sm text-red-700">Configure a senha de proteção na <a className="font-bold underline" href="/gestao?tab=stock_center">aba Estoque</a> antes de continuar.</p>}
+          {zeroPreview && zeroPasswordConfigured && zeroPreview.reserved === 0 && <div className="space-y-3">
+            <label className="block text-sm font-bold">Digite ZERAR ESTOQUE para confirmar<input value={zeroConfirmation} onChange={event => setZeroConfirmation(event.target.value)} autoComplete="off" className="mt-1 min-h-11 w-full rounded border border-black/30 px-3 font-normal" /></label>
+            <label className="block text-sm font-bold">Senha de proteção do estoque<input type="password" value={zeroCode} onChange={event => setZeroCode(event.target.value)} autoComplete="off" className="mt-1 min-h-11 w-full rounded border border-black/30 px-3 font-normal" /></label>
+          </div>}
+          <div className="flex flex-wrap justify-end gap-2"><button type="button" disabled={zeroing} onClick={() => setZeroOpen(false)} className="min-h-11 rounded border border-black/25 px-4 text-sm font-bold">Cancelar</button><button type="button" disabled={zeroing || !zeroPreview || zeroPreview.reserved > 0 || !zeroPasswordConfigured || zeroConfirmation !== 'ZERAR ESTOQUE' || !zeroCode.trim()} onClick={confirmZeroStock} className="min-h-11 rounded bg-rose-800 px-4 text-sm font-black uppercase text-white disabled:opacity-40">{zeroing ? 'Zerando saldos...' : 'Confirmar zeragem'}</button></div>
+        </div>
+      </div>}
 
       <section aria-label="Filtros do inventário" className="min-w-0 rounded border border-black/10 bg-white p-2 sm:p-3 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
