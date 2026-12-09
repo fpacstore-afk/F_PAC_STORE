@@ -81,7 +81,7 @@ export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?
       if (active) { setPendingZimm(data); setPendingZimmError(''); }
     }).catch(error => { if (active) setPendingZimmError(error.message || 'Prévia indisponível.'); });
     return () => { active = false; };
-  }, [inventory]);
+  }, []);
 
   const applyZimmCount = async () => {
     if (!pendingZimm || pendingZimm.conflicts.length || pendingZimm.alreadyApplied || applyingZimm) return;
@@ -110,7 +110,7 @@ export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?
       if (active) { setProduction(data.production || []); setLatestCount(data.latestCount); setOverviewError(''); }
     }).catch(error => { if (active) setOverviewError(error.message || 'Inventário de produção indisponível.'); });
     return () => { active = false; };
-  }, [reference, inventory]);
+  }, [reference]);
 
   const rows = useMemo<InventoryRow[]>(() => {
     const knownProducts = new Map<string, any>();
@@ -404,18 +404,18 @@ export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?
         </div>
         <label className="sr-only" htmlFor="inventory-quick-search">Buscar produto, SKU ou cor</label>
         <input id="inventory-quick-search" type="search" value={filters.search} onChange={event => setFilters(current => ({ ...current, search: event.target.value }))} placeholder="Buscar produto, SKU, cor, tamanho..." className="block min-h-11 w-full rounded border border-black/20 px-3 py-2 text-base" />
-        <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-6">
           <label className="min-w-0 text-xs font-bold">Tipo de produto<select value={filters.stockFamily || ''} onChange={event => setFilters(current => ({ ...current, stockFamily:event.target.value, collar:'', supplier:'', productSlug:'', baseModel:'', color:'', size:'' }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todos os tipos</option>{STOCK_FAMILIES.map(family => <option key={family.id} value={family.id}>{family.label}</option>)}</select></label>
+          <label className="min-w-0 text-xs font-bold">Gola<select value={filters.collar || ''} onChange={event => setFilters(current => ({ ...current, collar:event.target.value, supplier:'', productSlug:'', baseModel:'', color:'', size:'' }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todas as golas</option><option value="classic_open">Gola tradicional</option><option value="high_closed">Gola alta</option><option value="unclassified">Gola a conferir</option></select></label>
           <label className="min-w-0 text-xs font-bold">Cor<select value={filters.color} onChange={event => setFilters(current => ({ ...current, color: event.target.value, size: '' }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todas as cores</option>{filterOptions.colors.map(color => <option key={color} value={color}>{color}</option>)}</select></label>
           <label className="min-w-0 text-xs font-bold">Tamanho<select value={filters.size} onChange={event => setFilters(current => ({ ...current, size: event.target.value }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todos os tamanhos</option>{filterOptions.sizes.map(size => <option key={size} value={size}>{size}</option>)}</select></label>
           <label className="min-w-0 text-xs font-bold">Situação<select value={filters.situation} onChange={event => setFilters(current => ({ ...current, situation: event.target.value as InventoryAuditFilters['situation'] }))} className="mt-1 block min-h-10 w-full rounded border border-black/20 px-2 text-sm font-normal"><option value="all">Todas</option><option value="uncounted">Faltam contar</option><option value="counted">Já contadas</option><option value="difference">Divergências</option><option value="positive">Com saldo</option><option value="zero">Sem saldo</option><option value="reserved">Com reserva</option><option value="unverified">Pronta entrega a conferir</option></select></label>
           <label className="min-w-0 text-xs font-bold">Ordenar por<select value={filters.sortBy} onChange={event => setFilters(current => ({ ...current, sortBy: event.target.value as InventoryAuditFilters['sortBy'] }))} className="mt-1 block min-h-10 w-full rounded border border-black/20 px-2 text-sm font-normal"><option value="product">Produto A–Z</option><option value="product-desc">Produto Z–A</option><option value="size">Tamanho (P, M, G...)</option><option value="color">Cor A–Z</option><option value="stock-asc">Menor saldo</option><option value="stock-desc">Maior saldo</option><option value="difference">Maior divergência</option><option value="uncounted">Pendentes primeiro</option></select></label>
         </div>
-        <details className="border-t border-black/10 pt-2"><summary className="cursor-pointer text-xs font-black">Mais filtros: fornecedor, gola, modelo e produto{(filters.supplier || filters.collar || filters.baseModel || filters.productSlug) ? ' · ativos' : ''}</summary>
-          <div className="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <details className="border-t border-black/10 pt-2"><summary className="cursor-pointer text-xs font-black">Mais filtros: fornecedor, modelo e produto{(filters.supplier || filters.baseModel || filters.productSlug) ? ' · ativos' : ''}</summary>
+          <div className="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-3">
             <label className="min-w-0 text-xs font-bold">Fornecedor<select value={filters.supplier || ''} onChange={event => setFilters(current => ({ ...current, supplier: event.target.value, baseModel: '', productSlug: '', color: '', size: '' }))} className="mt-1 block min-h-10 w-full rounded border border-black/20 px-2 text-sm font-normal"><option value="">Todos</option>{filterOptions.suppliers.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
-            <label className="min-w-0 text-xs font-bold">Gola<select value={filters.collar || ''} onChange={event => setFilters(current => ({ ...current, collar:event.target.value, supplier:'', productSlug:'', baseModel:'', color:'', size:'' }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todas / não se aplica</option><option value="classic_open">Gola tradicional</option><option value="high_closed">Gola alta</option><option value="unclassified">Gola a conferir</option></select></label>
-            <label className="min-w-0 text-xs font-bold">Modelo<select value={filters.baseModel} onChange={event => setFilters(current => ({ ...current, baseModel: event.target.value, productSlug: '', color: '', size: '' }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todos os modelos</option>{filterOptions.models.map(model => <option key={model} value={model}>{model}</option>)}</select></label>
+              <label className="min-w-0 text-xs font-bold">Modelo<select value={filters.baseModel} onChange={event => setFilters(current => ({ ...current, baseModel: event.target.value, productSlug: '', color: '', size: '' }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todos os modelos</option>{filterOptions.models.map(model => <option key={model} value={model}>{model}</option>)}</select></label>
             <label className="min-w-0 text-xs font-bold">Produto<select value={filters.productSlug} onChange={event => setFilters(current => ({ ...current, productSlug: event.target.value, color: '', size: '' }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todos os produtos</option>{filterOptions.products.map(row => <option key={row.productSlug} value={row.productSlug}>{row.productName} · {row.productCode}</option>)}</select></label>
           </div>
         </details>
