@@ -49,7 +49,7 @@ export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?
   const [pageSize, setPageSize] = useState(30);
   useEffect(() => { setPage(1); }, [filters, pageSize]);
   const { stockType } = filters;
-  const setStockType = (value: InventoryAuditFilters['stockType']) => setFilters(current => ({ ...current, stockType: value, productSlug: '', color: '', size: '', baseModel: '', stockFamily: '', collar: '', supplier: '' }));
+  const setStockType = (value: InventoryAuditFilters['stockType']) => setFilters(current => ({ ...current, stockType: value }));
   const [production, setProduction] = useState<any[]>([]);
   const [overviewError, setOverviewError] = useState('');
   const [latestCount, setLatestCount] = useState<any>(null);
@@ -191,19 +191,18 @@ export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?
   const currentPage = Math.min(page, pageCount);
   const pageRows = visibleRows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const filterOptions = useMemo(() => {
-    const typedRows = rows.filter(row => (stockType === 'all' || row.stockType === stockType) && (!filters.stockFamily || row.stockFamily === filters.stockFamily) && (!filters.collar || row.collar === filters.collar));
-    const supplierRows = typedRows.filter(row => !filters.supplier || row.supplier === filters.supplier);
-    const productRows = supplierRows.filter(row => !filters.baseModel || row.baseModel === filters.baseModel);
-    const productsBySlug = new Map(productRows.map(row => [row.productSlug, row]));
+    // Keep every choice available even when the current combination has no matches.
+    // Only the explicit "Limpar filtros" action clears a selection.
+    const productsBySlug = new Map(rows.map(row => [row.productSlug, row]));
     const alphabetical = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
     return {
       products: [...productsBySlug.values()].sort((a, b) => `${a.productName} ${a.productCode}`.localeCompare(`${b.productName} ${b.productCode}`, 'pt-BR')),
-      suppliers: alphabetical(typedRows.map(row => row.supplier || '').filter(Boolean)),
-      models: alphabetical(supplierRows.map(row => row.baseModel)),
-      colors: alphabetical(productRows.filter(row => !filters.productSlug || row.productSlug === filters.productSlug).map(row => row.color)),
-      sizes: [...new Set(productRows.filter(row => (!filters.productSlug || row.productSlug === filters.productSlug) && (!filters.color || row.color === filters.color)).map(row => row.size))].sort(compareInventorySizes),
+      suppliers: alphabetical(rows.map(row => row.supplier || '').filter(Boolean)),
+      models: alphabetical(rows.map(row => row.baseModel)),
+      colors: alphabetical(rows.map(row => row.color)),
+      sizes: [...new Set(rows.map(row => row.size))].sort(compareInventorySizes),
     };
-  }, [rows, stockType, filters.baseModel, filters.stockFamily, filters.collar, filters.supplier, filters.productSlug, filters.color]);
+  }, [rows]);
   const periodTotals = useMemo(() => {
     const now = Date.now();
     const periods = [7, 30, 90, 365];
@@ -358,7 +357,6 @@ export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?
       const result = await parseApiJson<any>(response);
       if (!response.ok) throw new Error(result.error || 'Não foi possível zerar o estoque.');
       setCounts({}); edits.current.clear(); countRequest.current = null;
-      setFilters({ stockType: 'all', search: '', productSlug: '', baseModel: '', color: '', size: '', situation: 'all', sortBy: 'product' });
       setZeroOpen(false); setZeroCode(''); setZeroConfirmation('');
       toast.success(`${result.variants} variações conferidas; saldos físicos zerados. Produtos, custos e pedidos preservados.`);
     } catch (error: any) { setZeroError(error.message || 'Não foi possível zerar o estoque.'); setZeroPreview(null); }
@@ -400,23 +398,23 @@ export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?
             <FilterButton active={stockType === 'printed'} onClick={() => setStockType('printed')}>Estampadas</FilterButton>
             <FilterButton active={stockType === 'all'} onClick={() => setStockType('all')}>Todas</FilterButton>
           </div>
-          <button type="button" onClick={() => setFilters({ stockType: 'plain', search: '', productSlug: '', baseModel: '', color: '', size: '', situation: 'all', sortBy: 'product' })} className="min-h-10 px-2 text-xs font-bold underline">Limpar filtros</button>
+          <button type="button" onClick={() => setFilters({ stockType: 'all', search: '', productSlug: '', baseModel: '', color: '', size: '', situation: 'all', sortBy: 'product' })} className="min-h-10 px-2 text-xs font-bold underline">Limpar filtros</button>
         </div>
         <label className="sr-only" htmlFor="inventory-quick-search">Buscar produto, SKU ou cor</label>
         <input id="inventory-quick-search" type="search" value={filters.search} onChange={event => setFilters(current => ({ ...current, search: event.target.value }))} placeholder="Buscar produto, SKU, cor, tamanho..." className="block min-h-11 w-full rounded border border-black/20 px-3 py-2 text-base" />
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-6">
-          <label className="min-w-0 text-xs font-bold">Tipo de produto<select value={filters.stockFamily || ''} onChange={event => setFilters(current => ({ ...current, stockFamily:event.target.value, collar:'', supplier:'', productSlug:'', baseModel:'', color:'', size:'' }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todos os tipos</option>{STOCK_FAMILIES.map(family => <option key={family.id} value={family.id}>{family.label}</option>)}</select></label>
-          <label className="min-w-0 text-xs font-bold">Gola<select value={filters.collar || ''} onChange={event => setFilters(current => ({ ...current, collar:event.target.value, supplier:'', productSlug:'', baseModel:'', color:'', size:'' }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todas as golas</option><option value="classic_open">Gola tradicional</option><option value="high_closed">Gola alta</option><option value="unclassified">Gola a conferir</option></select></label>
-          <label className="min-w-0 text-xs font-bold">Cor<select value={filters.color} onChange={event => setFilters(current => ({ ...current, color: event.target.value, size: '' }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todas as cores</option>{filterOptions.colors.map(color => <option key={color} value={color}>{color}</option>)}</select></label>
+          <label className="min-w-0 text-xs font-bold">Tipo de produto<select value={filters.stockFamily || ''} onChange={event => setFilters(current => ({ ...current, stockFamily: event.target.value }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todos os tipos</option>{STOCK_FAMILIES.map(family => <option key={family.id} value={family.id}>{family.label}</option>)}</select></label>
+          <label className="min-w-0 text-xs font-bold">Gola<select value={filters.collar || ''} onChange={event => setFilters(current => ({ ...current, collar: event.target.value }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todas as golas</option><option value="classic_open">Gola tradicional</option><option value="high_closed">Gola alta</option><option value="unclassified">Gola a conferir</option></select></label>
+          <label className="min-w-0 text-xs font-bold">Cor<select value={filters.color} onChange={event => setFilters(current => ({ ...current, color: event.target.value }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todas as cores</option>{filterOptions.colors.map(color => <option key={color} value={color}>{color}</option>)}</select></label>
           <label className="min-w-0 text-xs font-bold">Tamanho<select value={filters.size} onChange={event => setFilters(current => ({ ...current, size: event.target.value }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todos os tamanhos</option>{filterOptions.sizes.map(size => <option key={size} value={size}>{size}</option>)}</select></label>
           <label className="min-w-0 text-xs font-bold">Situação<select value={filters.situation} onChange={event => setFilters(current => ({ ...current, situation: event.target.value as InventoryAuditFilters['situation'] }))} className="mt-1 block min-h-10 w-full rounded border border-black/20 px-2 text-sm font-normal"><option value="all">Todas</option><option value="uncounted">Faltam contar</option><option value="counted">Já contadas</option><option value="difference">Divergências</option><option value="positive">Com saldo</option><option value="zero">Sem saldo</option><option value="reserved">Com reserva</option><option value="unverified">Pronta entrega a conferir</option></select></label>
           <label className="min-w-0 text-xs font-bold">Ordenar por<select value={filters.sortBy} onChange={event => setFilters(current => ({ ...current, sortBy: event.target.value as InventoryAuditFilters['sortBy'] }))} className="mt-1 block min-h-10 w-full rounded border border-black/20 px-2 text-sm font-normal"><option value="product">Produto A–Z</option><option value="product-desc">Produto Z–A</option><option value="size">Tamanho (P, M, G...)</option><option value="color">Cor A–Z</option><option value="stock-asc">Menor saldo</option><option value="stock-desc">Maior saldo</option><option value="difference">Maior divergência</option><option value="uncounted">Pendentes primeiro</option></select></label>
         </div>
         <details className="border-t border-black/10 pt-2"><summary className="cursor-pointer text-xs font-black">Mais filtros: fornecedor, modelo e produto{(filters.supplier || filters.baseModel || filters.productSlug) ? ' · ativos' : ''}</summary>
           <div className="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-3">
-            <label className="min-w-0 text-xs font-bold">Fornecedor<select value={filters.supplier || ''} onChange={event => setFilters(current => ({ ...current, supplier: event.target.value, baseModel: '', productSlug: '', color: '', size: '' }))} className="mt-1 block min-h-10 w-full rounded border border-black/20 px-2 text-sm font-normal"><option value="">Todos</option>{filterOptions.suppliers.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
-              <label className="min-w-0 text-xs font-bold">Modelo<select value={filters.baseModel} onChange={event => setFilters(current => ({ ...current, baseModel: event.target.value, productSlug: '', color: '', size: '' }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todos os modelos</option>{filterOptions.models.map(model => <option key={model} value={model}>{model}</option>)}</select></label>
-            <label className="min-w-0 text-xs font-bold">Produto<select value={filters.productSlug} onChange={event => setFilters(current => ({ ...current, productSlug: event.target.value, color: '', size: '' }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todos os produtos</option>{filterOptions.products.map(row => <option key={row.productSlug} value={row.productSlug}>{row.productName} · {row.productCode}</option>)}</select></label>
+            <label className="min-w-0 text-xs font-bold">Fornecedor<select value={filters.supplier || ''} onChange={event => setFilters(current => ({ ...current, supplier: event.target.value }))} className="mt-1 block min-h-10 w-full rounded border border-black/20 px-2 text-sm font-normal"><option value="">Todos</option>{filterOptions.suppliers.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+            <label className="min-w-0 text-xs font-bold">Modelo<select value={filters.baseModel} onChange={event => setFilters(current => ({ ...current, baseModel: event.target.value }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todos os modelos</option>{filterOptions.models.map(model => <option key={model} value={model}>{model}</option>)}</select></label>
+            <label className="min-w-0 text-xs font-bold">Produto<select value={filters.productSlug} onChange={event => setFilters(current => ({ ...current, productSlug: event.target.value }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todos os produtos</option>{filterOptions.products.map(row => <option key={row.productSlug} value={row.productSlug}>{row.productName} · {row.productCode}</option>)}</select></label>
           </div>
         </details>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
