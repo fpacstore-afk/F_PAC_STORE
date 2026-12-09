@@ -1,3 +1,5 @@
+import { isDryFitGarment } from './garmentModels';
+
 /** Owner-approved product range. Technical supplier sheets are variants, not families. */
 export const STOCK_FAMILIES = [
   { id: 'oversized', label: 'Camisa Oversized', visualKind: 'oversized', productType: 'tshirt', collars: true },
@@ -51,7 +53,7 @@ export function stockCollar(product: any): 'classic_open' | 'high_closed' | 'unc
   if (!family?.collars) return 'none';
   // Dry Fit was counted without a collar distinction; keep it outside the
   // traditional/high collar buckets even though its fit is traditional.
-  if (/dry\s*fit/.test(normalized(product.baseModel))) return 'none';
+  if (isDryFitGarment(product)) return 'none';
   if (product.neckline === 'classic_open' || product.neckline === 'high_closed') return product.neckline;
   for (const value of [product.garmentModelName, product.collar]) {
     const text = normalized(value);

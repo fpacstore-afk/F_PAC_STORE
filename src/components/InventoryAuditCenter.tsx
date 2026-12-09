@@ -1,5 +1,6 @@
 import { compareInventorySizes, inventoryColorLabel, hasInventoryCount, selectInventoryRows, type InventoryAuditFilters } from '../../shared/inventoryAuditView';
-import { STOCK_FAMILIES, stockFamily, stockCollar, stockCollarLabel, stockFamilyDefinition } from '../../shared/stockFamilies';
+import { stockCollar, stockCollarLabel, stockFamilyDefinition } from '../../shared/stockFamilies';
+import { INVENTORY_PRODUCT_FAMILIES, inventoryProductFamily } from '../../shared/inventoryProductFamily';
 import { authenticatedFetch, parseApiJson } from '../lib/api';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { collection, onSnapshot } from 'firebase/firestore';
@@ -132,6 +133,7 @@ export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?
       added.add(key);
       const cost = costsByProductId[product.id];
       const unitCost = Number(cost?.costPrice ?? cost?.cost ?? product.costPrice ?? product.cost);
+      const family = inventoryProductFamily(product);
       const color = inventoryColorLabel(String(variant?.color || variantKey.split('_')[0] || 'Sem cor'));
       const colors: any[] = product.sourceColors?.length ? product.sourceColors : product.colors || [];
       entries.push({
@@ -140,8 +142,8 @@ export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?
         unitCostCents: Number.isFinite(unitCost) && unitCost > 0 ? Math.round(unitCost * 100) : null,
         active: variant?.active !== false && !product.rangeArchived && !['archived', 'inactive'].includes(product.status),
         productSlug,
-        productName: [product?.name || productSlug, stockCollarLabel(product), product?.supplierName].filter(Boolean).join(' · '),
-        stockFamily: stockFamily(product) || '',
+        productName: [family === 'dry_fit' ? 'Camisa Dry Fit' : product?.name || productSlug, family === 'dry_fit' && product?.name && product.name !== 'Camisa Tradicional' ? product.name : '', stockCollarLabel(product), product?.supplierName].filter(Boolean).join(' · '),
+        stockFamily: family || '',
         collar: stockCollar(product),
         supplier: String(product?.supplierName || '').trim(),
         // The name is intentionally human-readable, while this second line
@@ -403,7 +405,7 @@ export function InventoryAuditCenter({ operator = 'Administrador' }: { operator?
         <label className="sr-only" htmlFor="inventory-quick-search">Buscar produto, SKU ou cor</label>
         <input id="inventory-quick-search" type="search" value={filters.search} onChange={event => setFilters(current => ({ ...current, search: event.target.value }))} placeholder="Buscar produto, SKU, cor, tamanho..." className="block min-h-11 w-full rounded border border-black/20 px-3 py-2 text-base" />
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-6">
-          <label className="min-w-0 text-xs font-bold">Tipo de produto<select value={filters.stockFamily || ''} onChange={event => setFilters(current => ({ ...current, stockFamily: event.target.value }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todos os tipos</option>{STOCK_FAMILIES.map(family => <option key={family.id} value={family.id}>{family.label}</option>)}</select></label>
+          <label className="min-w-0 text-xs font-bold">Tipo de produto<select value={filters.stockFamily || ''} onChange={event => setFilters(current => ({ ...current, stockFamily: event.target.value }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todos os tipos</option>{INVENTORY_PRODUCT_FAMILIES.map(family => <option key={family.id} value={family.id}>{family.label}</option>)}</select></label>
           <label className="min-w-0 text-xs font-bold">Gola<select value={filters.collar || ''} onChange={event => setFilters(current => ({ ...current, collar: event.target.value }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todas as golas</option><option value="classic_open">Gola tradicional</option><option value="high_closed">Gola alta</option><option value="unclassified">Gola a conferir</option></select></label>
           <label className="min-w-0 text-xs font-bold">Cor<select value={filters.color} onChange={event => setFilters(current => ({ ...current, color: event.target.value }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todas as cores</option>{filterOptions.colors.map(color => <option key={color} value={color}>{color}</option>)}</select></label>
           <label className="min-w-0 text-xs font-bold">Tamanho<select value={filters.size} onChange={event => setFilters(current => ({ ...current, size: event.target.value }))} className="mt-1 block min-h-10 w-full min-w-0 rounded border border-black/20 px-2 py-1.5 text-sm font-normal"><option value="">Todos os tamanhos</option>{filterOptions.sizes.map(size => <option key={size} value={size}>{size}</option>)}</select></label>
