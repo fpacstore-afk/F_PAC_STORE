@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { compareInventorySizes, hasInventoryCount, inventoryCountKey, selectInventoryRows, type InventoryAuditFilters, type InventoryAuditRow } from '../shared/inventoryAuditView';
+import { INVENTORY_PRODUCT_FAMILIES, inventoryProductFamily } from '../shared/inventoryProductFamily';
+import { stockCollar } from '../shared/stockFamilies';
 
 const filters: InventoryAuditFilters = { stockType: 'all', search: '', productSlug: '', baseModel: '', color: '', size: '', situation: 'all', sortBy: 'product' };
 const row = (slug: string, size: string, overrides: Partial<InventoryAuditRow> = {}): InventoryAuditRow => ({ productSlug: slug, productName: 'Camiseta F PAC', productCode: slug, baseModel: 'Tradicional Suedine', variantKey: `Preto_${size}`, color: 'Preto', size, systemQuantity: 0, reservedQuantity: 0, countVerified: false, stockType: 'printed', ...overrides });
@@ -15,6 +17,21 @@ const necklineRows = [
   row('OVER-ALTA', 'M', { stockType: 'plain', stockFamily: 'oversized', collar: 'high_closed' }),
   row('OVER-CLASSICA', 'M', { stockType: 'plain', stockFamily: 'oversized', collar: 'classic_open' }),
 ];
+const dryFit = { id: 'dry-fit-zimm', name: 'Camisa Tradicional', baseModel: 'Tradicional Dry Fit', stockFamily: 'tradicional', garmentModelId: 'ZIM-DRYFIT-140' };
+const suede = { id: 'tradicional-zimm', name: 'Camisa Tradicional', baseModel: 'Tradicional Suedine', stockFamily: 'tradicional' };
+assert.equal(INVENTORY_PRODUCT_FAMILIES.filter(family => family.id === 'dry_fit').length, 1);
+assert.equal(inventoryProductFamily(dryFit), 'dry_fit');
+assert.equal(stockCollar(dryFit), 'none', 'Dry Fit should not inherit the traditional shirt collar filter');
+assert.equal(inventoryProductFamily(suede), 'tradicional');
+assert.equal(inventoryProductFamily({ name: 'Camisa Dry Fit' }), 'dry_fit', 'Legacy Dry Fit without a saved family remains countable');
+const physicalRows = [
+  row(dryFit.id, 'M', { stockType: 'plain', stockFamily: inventoryProductFamily(dryFit) || '', systemQuantity: 2 }),
+  row(suede.id, 'M', { stockType: 'plain', stockFamily: inventoryProductFamily(suede) || '', systemQuantity: 3 }),
+];
+assert.deepEqual(selectInventoryRows(physicalRows, { ...filters, stockType: 'plain', stockFamily: 'dry_fit' }, {}).map(item => item.productSlug), [dryFit.id]);
+assert.deepEqual(selectInventoryRows(physicalRows, { ...filters, stockType: 'plain', stockFamily: 'tradicional' }, {}).map(item => item.productSlug), [suede.id]);
+assert.equal(selectInventoryRows(physicalRows, { ...filters, stockType: 'plain' }, {}).reduce((sum, item) => sum + item.systemQuantity, 0), 5, 'Separating filters never duplicates physical stock');
+assert.equal(dryFit.stockFamily, 'tradicional', 'Filter classification never rewrites product records');
 assert.deepEqual(selectInventoryRows(necklineRows, { ...filters, stockType: 'plain', stockFamily: 'tradicional', collar: 'high_closed' }, {}).map(item => item.productSlug), ['TRAD-ALTA']);
 assert.deepEqual(selectInventoryRows(necklineRows, { ...filters, stockType: 'plain', stockFamily: 'oversized', collar: 'classic_open' }, {}).map(item => item.productSlug), ['OVER-CLASSICA']);
 const data = [...mixed, plain, ...necklineRows, row('CROPPED', 'P', { baseModel: 'Cropped Oversized Feminino', color: 'Branco', systemQuantity: 2, reservedQuantity: 1 })];
