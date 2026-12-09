@@ -1,6 +1,7 @@
 import { STOCK_FAMILIES, stockFamily, stockFamilyDefinition } from '../../../../shared/stockFamilies';
 import { garmentFamily } from '../../../../shared/garmentModels';
 import { resolveGarmentBase, stockSlug } from '../../../../shared/sharedGarmentStock';
+import { inventoryColorLabel } from '../../../../shared/inventoryAuditView';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   FileText, Image as ImageIcon, Palette, Film, Box, Tag, Layers, 
@@ -1564,7 +1565,7 @@ export const ProductManagementDrawer: React.FC<ProductManagementDrawerProps> = (
                                   className="w-3 h-3 rounded-full border border-black/30 shrink-0"
                                   style={{ backgroundColor: preset.hex }}
                                 />
-                                <span>{preset.name}</span>
+                                <span>{inventoryColorLabel(preset.name)}</span>
                                 {isActive && <Check size={12} className="stroke-[3]" />}
                               </button>
                               <button
@@ -1752,8 +1753,9 @@ export const ProductManagementDrawer: React.FC<ProductManagementDrawerProps> = (
                                     style={{ backgroundColor: color.hex }}
                                   />
                                   <span className="text-xs font-black text-white uppercase tracking-wider font-mono">
-                                    {color.name}
+                                    {inventoryColorLabel(color.name)}
                                   </span>
+                                  {color.name !== inventoryColorLabel(color.name) && <span className="text-[9px] text-gray-400">Chave antiga: {color.name}</span>}
                                 </div>
                               </td>
 
@@ -1887,7 +1889,7 @@ export const ProductManagementDrawer: React.FC<ProductManagementDrawerProps> = (
                       <button key={color.name} type="button"
                         onClick={() => setMediaColor(color.name)}
                         className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold ${mediaColor === color.name ? 'border-[#eab308] text-[#eab308]' : 'border-white/20 text-white'}`}>
-                        <span className="h-4 w-4 rounded-full border border-white/30" style={{ backgroundColor: color.hex }} />{color.name}
+                        <span className="h-4 w-4 rounded-full border border-white/30" style={{ backgroundColor: color.hex }} />{inventoryColorLabel(color.name)}
                       </button>
                     ))}
                   </div>
@@ -2169,7 +2171,7 @@ const ColorColorManager: React.FC<{
           <div key={idx} className="bg-black/60 border border-white/15 p-2.5 rounded-xl flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="w-4 h-4 rounded-full border border-white/30" style={{ backgroundColor: c.hex }} />
-              <span className="text-xs font-bold text-white uppercase">{c.name}</span>
+              <span className="text-xs font-bold text-white uppercase">{inventoryColorLabel(c.name)}</span>
             </div>
             <button
               type="button"
