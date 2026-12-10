@@ -22,6 +22,10 @@ export const DEFAULT_PRICE_TIERS: PriceTier[] = [
 export const emptyFulfillment = (): FulfillmentCosts => ({ bag: null, flyer: null, sticker: null, transparentBag: null, tag: null, sizeLabel: null, tagPin: null, bagCapacity: 3 });
 export const emptyFixedCosts = (): FixedCosts => ({ labor: null, consumables: null, overhead: null, inboundFreight: null, setup: null, taxRate: null });
 export const emptyPriceTable = (): PriceTableConfig => ({ tiers: DEFAULT_PRICE_TIERS.map(tier => ({ ...tier })), profiles: [], fulfillment: emptyFulfillment(), fixedCosts: emptyFixedCosts() });
+/** A quote-only margin change preserves the progressive relationship between tiers. */
+export function shiftedPriceTiers(tiers: PriceTier[], shift: number): PriceTier[] {
+  return tiers.map(tier => ({ ...tier, margin: Math.round(Math.max(0, Math.min(.89, tier.margin + shift)) * 10000) / 10000 }));
+}
 export const newPriceProfile = (product: Pick<Entry, 'id' | 'name' | 'supplier'>): PriceProfile => ({
   productId: product.id, name: product.name, supplier: product.supplier || '',
   purchaseCost: null, labor: null, packaging: null, consumables: null, overhead: null,
@@ -72,6 +76,14 @@ export function quoteProductLabel(product: Pick<Entry, 'name' | 'supplier' | 'co
   return `${product.name} · ${supplierQuoteName(product) || 'Fornecedor não informado'}`;
 }
 
+function quoteProductLine(product: Pick<Entry, 'name' | 'supplier' | 'code'>): string {
+  if (product.name === 'Camiseta 30.1' && product.supplier === 'Zimm') {
+    if (product.code === 'ZIM-001') return 'Comfort';
+    if (product.code === 'ZIM-005') return 'Premium';
+  }
+  return '';
+}
+
 export function proportionalDtf(prints: QuickPrint[], quantity: number, catalog: Catalog) {
   if (!prints.length) return { unitCost: 0, meters: 0, rate: null as number | null };
   const rules = catalog.rules, area = (rules.sheetWidth || 0) * (rules.sheetHeight || 0);
@@ -100,7 +112,10 @@ export function priceTableRows(input: PriceProfile, catalog: Catalog, tiers: Pri
   return Array.from({ length: 50 }, (_, index) => {
     const quantity = index + 1, issues: string[] = [], notes: string[] = [];
     const margin = [...sorted].reverse().find(t => quantity >= t.from)?.margin ?? 0;
-    const quotes = catalog.entries.filter(e => e.active && e.kind === 'price' && product && e.product === product.name && e.supplier === supplierQuoteName(product) && !e.line && !e.color && !e.size && (e.minQty || 1) <= quantity);
+    const available = catalog.entries.filter(e => e.active && e.kind === 'price' && product && e.product === product.name && !e.color && !e.size && (e.minQty || 1) <= quantity);
+    // Imported Zimm price lists store Comfort/Premium in `line`, while the product cards share a name.
+    const structured = available.filter(e => e.supplier === product?.supplier && (e.line || '') === quoteProductLine(product!));
+    const quotes = structured.length ? structured : available.filter(e => e.supplier === supplierQuoteName(product!) && !e.line);
     const highest = Math.max(0, ...quotes.map(e => e.minQty || 1));
     const candidates = quotes.filter(e => (e.minQty || 1) === highest);
     const garment = profile.purchaseCost ?? (candidates.length === 1 ? candidates[0].cost : null);
