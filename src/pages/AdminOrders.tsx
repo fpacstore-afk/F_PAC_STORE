@@ -117,11 +117,13 @@ const AdminProductionCenter = lazyWithRetry(() => import('../components/admin/pr
 const AdminShippingCenter = lazyWithRetry(() => import('../components/admin/shipping/AdminShippingCenter').then(m => ({ default: m.AdminShippingCenter })));
 const ManagementDashboard = lazyWithRetry(() => import('../components/management/ManagementDashboard'));
 const PricingWorkbench = lazyWithRetry(() => import('../components/admin/PricingWorkbench'));
+const PriceTableCenter = lazyWithRetry(() => import('../components/admin/PriceTableCenter'));
 const VirtualRackPrototype = lazyWithRetry(() => import('../components/admin/VirtualRackPrototype'));
 
 
 type ManagementTab =
   | 'pricing'
+  | 'price_table'
   | 'dashboard'
   | 'catalog'
   | 'virtual_rack'
@@ -146,6 +148,7 @@ type ManagementTab =
 const MANAGEMENT_TABS: Array<{ id: ManagementTab; label: string; icon: React.ElementType }> = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'pricing', label: 'Preços & orçamentos', icon: FileSpreadsheet },
+  { id: 'price_table', label: 'Tabela de preços', icon: BadgePercent },
   { id: 'catalog', label: 'Catálogo', icon: Boxes },
   { id: 'virtual_rack', label: 'Arara virtual · teste', icon: Shirt },
   { id: 'orders', label: 'Pedidos', icon: ClipboardList },
@@ -3666,6 +3669,8 @@ Total: R$ ${totalSum.toFixed(2)}`;
         </React.Suspense>
       ) : activeTab === 'pricing' ? (
         <PricingWorkbench />
+      ) : activeTab === 'price_table' ? (
+        <React.Suspense fallback={<div role="status" className="p-12 text-center">Carregando tabela de preços...</div>}><PriceTableCenter /></React.Suspense>
       ) : activeTab === 'virtual_rack' ? (
         <React.Suspense fallback={<div role="status" className="p-12 text-center">Carregando arara virtual...</div>}>
           <VirtualRackPrototype />

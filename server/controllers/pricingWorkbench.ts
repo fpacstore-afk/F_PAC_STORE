@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { randomUUID } from 'node:crypto';
 import { getDb } from '../firebase.js';
 import { calculateQuote, emptyCatalog, validateCatalog, validateQuote } from '../../shared/pricingWorkbench.js';
+import { emptyPriceTable, validatePriceTable } from '../../shared/priceTable.js';
 import { createQuoteOrderService } from '../services/quoteOrder.service.js';
 
 const clean = (value: any) => JSON.parse(JSON.stringify(value));
@@ -36,6 +37,23 @@ export function createPricingRouter(dbProvider = getDb) {
   router.get('/catalog', handle(async (_req, res) => {
     const config = await dbProvider().collection('pricing_workbench').doc('catalog').get();
     res.json({ catalog: config.data()?.catalog || emptyCatalog(), version: config.data()?.version || 0 });
+  }));
+  router.get('/table', handle(async (_req, res) => {
+    const config = await dbProvider().collection('pricing_workbench').doc('price_table').get();
+    res.json({ table: config.data()?.table || emptyPriceTable(), version: config.data()?.version || 0 });
+  }));
+  router.put('/table', handle(async (req, res) => {
+    const { table, expectedVersion } = req.body || {};
+    validatePriceTable(table); bounded(table, 350000);
+    if (!Number.isInteger(expectedVersion) || expectedVersion < 0) throw new Error('Versão da tabela inválida.');
+    const db = dbProvider(), ref = db.collection('pricing_workbench').doc('price_table'), now = new Date().toISOString();
+    await db.runTransaction(async (tx: any) => {
+      const current = await tx.get(ref), version = current.data()?.version || 0;
+      if (expectedVersion !== version) conflict('A tabela foi alterada em outra sessão. Recarregue antes de salvar.');
+      tx.set(ref, { table: clean(table), version: version + 1, updatedAt: now, actor: actor(req) });
+      tx.set(db.collection('pricing_workbench_events').doc(randomUUID()), { type: 'price_table', createdAt: now, actor: actor(req), version: version + 1, table: clean(table) });
+    });
+    res.json({ version: expectedVersion + 1 });
   }));
   router.get('/', handle(async (_req, res) => {
     const db = dbProvider();
