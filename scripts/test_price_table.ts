@@ -36,9 +36,16 @@ assert.equal(calculate(profile,catalog,[],null)[0].total,null);
 assert.equal(calculate(profile,catalog,[],0)[0].notes.some(note=>note.includes('Custo real')),false);
 assert.ok(Math.abs(proportionalDtf([{ id:'a',width:30,height:30,perPiece:1 }],1,catalog)!.unitCost-65*900/5900)<1e-9);
 assert.equal(priceTableRows(profile,catalog,table.tiers,[],{bag:null,flyer:.2,sticker:.1,bagCapacity:3})[0].unitPrice,null);
-const transparent = { ...table.fulfillment!, transparentBag: .3492 };
-assert.ok(Math.abs(priceTableRows({ ...profile, packaging: null },catalog,table.tiers,[],transparent)[0].unitCost! - (rows[0].unitCost! - 2 + .3492)) < 1e-9);
+const transparent = { ...table.fulfillment!, transparentBag: .3492, tag: .06715, sizeLabel: .00424 };
+assert.ok(Math.abs(priceTableRows({ ...profile, packaging: null },catalog,table.tiers,[],transparent)[0].unitCost! - (rows[0].unitCost! - 2 + .42059)) < 1e-9);
 assert.equal(priceTableRows(profile,catalog,table.tiers,[],transparent)[0].unitCost,rows[0].unitCost,'Explicit total packaging already includes the transparent bag');
+assert.equal(priceTableRows({ ...profile, packaging: null },catalog,table.tiers,[],{ ...transparent, tag: null })[0].unitPrice, null, 'Missing material cannot silently undercharge');
+const receiptCosts = { ...transparent, bag: 1.6115, flyer: .32495, sticker: 90 / 77 };
+const receiptProfile = { ...profile, packaging: null, labor: 5, inboundFreight: 0, setup: 0 };
+const receiptRows = priceTableRows(receiptProfile,catalog,table.tiers,[],receiptCosts);
+assert.ok(Math.abs(receiptRows[0].unitCost! - (24.9+5+.42059+1+1.6115+.32495+90/77)) < 1e-9);
+assert.ok(Math.abs(receiptRows[2].unitCost! - (24.9+5+.42059+1+1.6115/3+.32495+90/77)) < 1e-9);
+assert.ok(Math.abs(receiptRows[3].unitCost! - (24.9+5+.42059+1+2*1.6115/4+.32495+90/77)) < 1e-9);
 const conflicting = { ...catalog, entries: [...catalog.entries, { ...catalog.entries[1], id: 'duplicate' }] };
 assert.equal(calculate(profile, conflicting)[0].unitPrice, null);
 const increasing = { ...catalog, entries: catalog.entries.map(entry => entry.id === 'cost10' ? { ...entry, cost: 100 } : entry) };
@@ -50,5 +57,6 @@ for (const invalid of [
   { ...table, profiles: [{ ...profile, packaging: -1 }] },
   { ...table, profiles: [profile, profile] },
   { ...table, fulfillment: { ...table.fulfillment, bagCapacity: 0 } },
+  { ...table, fulfillment: { ...transparent, tag: -1 } },
 ]) assert.throws(() => validatePriceTable(invalid));
 console.log('PASS pricing table: supplier tiers, bags, flyers, stickers, proportional DTF, separate freight and validation.');
