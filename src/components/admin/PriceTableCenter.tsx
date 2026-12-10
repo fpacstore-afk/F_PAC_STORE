@@ -9,7 +9,7 @@ import './priceTableCenter.css';
 const costFields: { key: keyof PriceProfile; label: string; hint: string }[] = [
   { key: 'purchaseCost', label: 'Compra da peça', hint: 'Por peça; vazio usa a cotação do fornecedor cadastrada' },
   { key: 'labor', label: 'Mão de obra', hint: 'Por peça, incluindo aplicação' },
-  { key: 'packaging', label: 'Embalagem', hint: 'Por peça' },
+  { key: 'packaging', label: 'Embalagem total', hint: 'Por peça. Vazio usa apenas o saco transparente; se preencher, inclua nele o saco, tag e etiqueta para evitar dupla cobrança.' },
   { key: 'consumables', label: 'Insumos', hint: 'Por peça' },
   { key: 'overhead', label: 'Despesa operacional', hint: 'Rateio de custos fixos por peça' },
   { key: 'inboundFreight', label: 'Frete da compra', hint: 'Por pedido; dividido entre as peças' },
@@ -110,10 +110,10 @@ export default function PriceTableCenter() {
           {mode === 'costs' ? <><div className="ptc-card"><h3>Custos do produto</h3><p>Campos vazios ficam pendentes. Digite 0 quando o custo não se aplica. A compra da peça pode vir da cotação por quantidade em Preços & orçamentos.</p><div className="ptc-cost-grid">{costFields.map(field => <label key={field.key}><span>{field.label}</span><input type="number" min="0" step="0.01" value={profile[field.key] ?? ''} onChange={e => updateProfile({ [field.key]: parseMoney(e.target.value) })} placeholder={field.key === 'purchaseCost' ? 'Cotação cadastrada' : 'Preencher'} /><small>{field.hint}</small></label>)}<label><span>Taxa de pagamento (%)</span><input type="number" min="0" max="89" step="0.01" value={profile.paymentFee == null ? '' : Math.round(profile.paymentFee * 10000) / 100} onChange={e => updateProfile({ paymentFee: parseMoney(e.target.value) == null ? null : parseMoney(e.target.value)! / 100 })} placeholder={catalog.rules.fee == null ? 'Preencher' : `Padrão: ${Math.round(catalog.rules.fee * 100)}%`} /><small>Vazio usa a taxa cadastrada em Preços & orçamentos.</small></label><label><span>Impostos e taxas fiscais (%)</span><input type="number" min="0" max="89" step="0.01" value={profile.taxRate == null ? '' : Math.round(profile.taxRate * 10000) / 100} onChange={e => updateProfile({ taxRate: parseMoney(e.target.value) == null ? null : parseMoney(e.target.value)! / 100 })} placeholder="Preencher ou 0" /><small>Percentual sobre a venda; confirme conforme seu enquadramento.</small></label></div></div>
             <div className="ptc-card">
               <h3>Materiais de cada pedido</h3>
-              <p>Uma sacola comporta até 3 produtos. Cada produto recebe um panfleto e um adesivo. O custo antigo de R$ 3,69 não pode ser dividido sem os valores individuais.</p>
+              <p>Uma sacola comporta até 3 produtos. Cada produto recebe um saco transparente, um panfleto e um adesivo. O saco transparente só entra como custo por peça se a embalagem total do produto estiver vazia.</p>
               <div className="ptc-cost-grid">
-                {([['bag','Sacola · por unidade'],['flyer','Panfleto · por produto'],['sticker','Adesivo · por produto']] as const).map(([key,label]) =>
-                  <label key={key}><span>{label}</span><input type="number" min="0" step="0.01" value={table.fulfillment?.[key] ?? ''} onChange={e => updateFulfillment({ [key]: parseMoney(e.target.value) })} placeholder="Custo a informar" /></label>)}
+                {([['bag','Sacola · por unidade'],['transparentBag','Saco transparente · por produto'],['flyer','Panfleto · por produto'],['sticker','Adesivo · por produto']] as const).map(([key,label]) =>
+                  <label key={key}><span>{label}</span><input type="number" min="0" step="0.00001" value={table.fulfillment?.[key] ?? ''} onChange={e => updateFulfillment({ [key]: parseMoney(e.target.value) })} placeholder="Custo a informar" /></label>)}
                 <label><span>Capacidade da sacola (produtos)</span><input type="number" min="1" max="100" step="1" value={table.fulfillment?.bagCapacity ?? 3} onChange={e => updateFulfillment({ bagCapacity: Number(e.target.value) })} /></label>
               </div>
             </div>

@@ -8,7 +8,7 @@ export type PriceProfile = {
   consumables: number | null; overhead: number | null; inboundFreight: number | null; outboundFreight: number | null;
   setup: number | null; paymentFee: number | null; taxRate: number | null;
 };
-export type FulfillmentCosts = { bag: number | null; flyer: number | null; sticker: number | null; bagCapacity: number };
+export type FulfillmentCosts = { bag: number | null; flyer: number | null; sticker: number | null; transparentBag?: number | null; bagCapacity: number };
 export type PriceTableConfig = { tiers: PriceTier[]; profiles: PriceProfile[]; fulfillment?: FulfillmentCosts };
 export type QuickPrint = { id: string; width: number | null; height: number | null; perPiece: number };
 export type PriceRow = { quantity: number; unitCost: number | null; unitPrice: number | null; productTotal: number | null; total: number | null; margin: number; dtfUnitCost: number | null; issues: string[]; notes: string[]; progressionIssue: boolean };
@@ -18,7 +18,7 @@ export const DEFAULT_PRICE_TIERS: PriceTier[] = [
   { from: 1, margin: .5 }, { from: 3, margin: .45 }, { from: 6, margin: .4 },
   { from: 11, margin: .35 }, { from: 21, margin: .3 },
 ];
-export const emptyFulfillment = (): FulfillmentCosts => ({ bag: null, flyer: null, sticker: null, bagCapacity: 3 });
+export const emptyFulfillment = (): FulfillmentCosts => ({ bag: null, flyer: null, sticker: null, transparentBag: null, bagCapacity: 3 });
 export const emptyPriceTable = (): PriceTableConfig => ({ tiers: DEFAULT_PRICE_TIERS.map(tier => ({ ...tier })), profiles: [], fulfillment: emptyFulfillment() });
 export const newPriceProfile = (product: Pick<Entry, 'id' | 'name' | 'supplier'>): PriceProfile => ({
   productId: product.id, name: product.name, supplier: product.supplier || '',
@@ -40,6 +40,7 @@ export function validatePriceTable(value: unknown): asserts value is PriceTableC
   if (data.fulfillment != null) {
     if (!Number.isInteger(data.fulfillment.bagCapacity) || data.fulfillment.bagCapacity < 1 || data.fulfillment.bagCapacity > 100) throw new Error('Capacidade da sacola inválida.');
     for (const key of ['bag','flyer','sticker'] as const) if (!validMoney(data.fulfillment[key])) throw new Error(`Custo de ${key} inválido.`);
+    if (data.fulfillment.transparentBag !== undefined && !validMoney(data.fulfillment.transparentBag)) throw new Error('Custo do saco transparente inválido.');
   }
   const ids = new Set<string>();
   for (const p of data.profiles) {
@@ -95,7 +96,9 @@ export function priceTableRows(profile: PriceProfile, catalog: Catalog, tiers: P
     const perUnitFields = ['labor','packaging','consumables','overhead'] as const;
     const perOrderFields = ['inboundFreight','setup'] as const;
     const labels: Record<string, string> = { labor: 'Mão de obra', packaging: 'Embalagem', consumables: 'Insumos', overhead: 'Despesa operacional', inboundFreight: 'Frete da compra', setup: 'Preparação do pedido' };
-    for (const key of [...perUnitFields, ...perOrderFields]) if (profile[key] == null) issues.push(labels[key]);
+    const packagingCost = profile.packaging ?? fulfillment.transparentBag;
+    for (const key of [...perUnitFields, ...perOrderFields]) if ((key === 'packaging' ? packagingCost : profile[key]) == null) issues.push(labels[key]);
+    if (profile.packaging == null && packagingCost != null) notes.push('Embalagem contém só o saco transparente; acrescente tag, etiqueta e outros itens no custo de embalagem do produto');
     for (const [key, label] of [['bag','Sacola'],['flyer','Panfleto'],['sticker','Adesivo']] as const) if (fulfillment[key] == null) issues.push(label);
     const fee = profile.paymentFee ?? catalog.rules.fee;
     if (fee == null) issues.push('Taxa de pagamento');
@@ -107,7 +110,7 @@ export function priceTableRows(profile: PriceProfile, catalog: Catalog, tiers: P
     if (deliveryCharge != null && !pickup && profile.outboundFreight == null) notes.push('Custo real da entrega não informado; lucro líquido do pedido pendente');
     const deliveryShortfall = !pickup && deliveryCharge != null && profile.outboundFreight != null && fee != null && profile.taxRate != null
       ? Math.max(0, profile.outboundFreight - deliveryCharge * (1 - fee - profile.taxRate)) : 0;
-    const unitCost = issues.length ? null : garment! + perUnitFields.reduce((sum, key) => sum + profile[key]!, 0)
+    const unitCost = issues.length ? null : garment! + perUnitFields.reduce((sum, key) => sum + (key === 'packaging' ? packagingCost! : profile[key]!), 0)
       + perOrderFields.reduce((sum, key) => sum + profile[key]!, 0) / quantity
       + (Math.ceil(quantity / fulfillment.bagCapacity) * fulfillment.bag! + deliveryShortfall) / quantity
       + fulfillment.flyer! + fulfillment.sticker! + printCosts!.unitCost;
