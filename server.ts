@@ -80,7 +80,7 @@ import {
 import { validateSheetSyncPayload } from "./server/utils/sheetValidation.js";
 import { buildAutomaticCostMetadata, inferProductCostSelector, resolveProductCostProfile } from "./shared/productCostProfiles.js";
 import { catalogProductCost, productCostRecipeKey } from './shared/catalogProductCost.js';
-import { completeMissingProductCosts } from './server/services/catalogProductCosts.service.js';
+import { completeMissingProductCosts, refreshCatalogProductCosts } from './server/services/catalogProductCosts.service.js';
 import { recordAuditLog } from "./server/utils/auditLogger.js";
 import { migrateOrdersToCanonical } from "./server/services/migration.service.js";
 import { assertShippingOrderEligible, isLocalDeliveryOrder, canTransitionShippingStatus, normalizeShippingStatus, isShippingStatus } from "./server/services/stateMachine.service.js";
@@ -1684,6 +1684,16 @@ apiRouter.post('/admin/product-costs/complete-missing', adminApiLimiter, authent
   } catch (error: any) {
     logger.error(`❌ [PRODUCT-COSTS-COMPLETE] ${error.message}`);
     return res.status(500).json({ error: 'Não foi possível concluir o preenchimento. Os custos já existentes foram preservados; tente novamente para completar os restantes.' });
+  }
+});
+
+apiRouter.post('/admin/product-costs/refresh-catalog', adminApiLimiter, authenticateAdmin, async (req, res) => {
+  try {
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.json(await refreshCatalogProductCosts(getDb(), (req as any).user?.uid || 'admin'));
+  } catch (error: any) {
+    logger.error(`❌ [PRODUCT-COSTS-REFRESH] ${error.message}`);
+    return res.status(500).json({ error: 'Falha ao atualizar alguns custos automáticos. Reexecute para concluir; custos manuais foram preservados.' });
   }
 });
 

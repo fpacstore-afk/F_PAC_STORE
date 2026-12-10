@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { requireIsolatedTestDb } from './requireIsolatedTestDb';
 import { catalogProductCost } from '../shared/catalogProductCost';
-import { completeMissingProductCosts } from '../server/services/catalogProductCosts.service';
+import { completeMissingProductCosts, refreshCatalogProductCosts } from '../server/services/catalogProductCosts.service';
 import { emptyCatalog, type Catalog, type Entry } from '../shared/pricingWorkbench';
 
 const entry = (id: string, kind: Entry['kind'], rest: Partial<Entry>): Entry => ({ id, kind, name: id, active: true, status: 'Confirmado', source: { kind: 'app' }, ...rest });
@@ -56,4 +56,13 @@ assert.equal((await db.collection('inventory').doc('stock').get()).data().quanti
 const repeated = await completeMissingProductCosts(db, 'test-admin');
 assert.equal(repeated.updated, 0);
 assert.equal((await db.collection('product_cost_events').get()).docs.length, 2);
+const newer = { ...catalog, entries: catalog.entries.map(e => e.id === 'traditional' ? { ...e, cost: 35 } : e) };
+await db.collection('pricing_workbench').doc('catalog').set({ catalog: newer, version: 8 });
+const refresh = await refreshCatalogProductCosts(db,'test-admin');
+assert.equal(refresh.updated,2);
+assert.equal((await db.collection('product_costs').doc('missing').get()).data().costPrice,42);
+assert.equal((await db.collection('product_costs').doc('recorded').get()).data().costPrice,12.34);
+assert.equal((await db.collection('products').doc('legacy').get()).data().costPrice,22.22);
+assert.equal((await db.collection('orders').doc('old-order').get()).data().items[0].unitCostSnapshot,9.87);
+assert.equal((await refreshCatalogProductCosts(db,'test-admin')).updated,0);
 console.log('PASS: model/supplier matching, no unearned volume discounts, largest color recipe, pending costs, private audited zero-cost completion, preserved records and repeat safety.');

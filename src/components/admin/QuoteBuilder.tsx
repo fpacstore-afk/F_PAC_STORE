@@ -22,7 +22,7 @@ const PERSONALIZED_PIECES = new Set([
   'Camiseta 30.1 Tiggas', 'Camiseta Suedine Tiggas', 'Oversized Suedine Tiggas',
   'Boxy Feminina Tiggas', 'Linho Cargo Tiggas', 'Camiseta 30.1 Zimm',
   'Camiseta Suedine Zimm', 'Camiseta Oversized 30.1 Zimm',
-  'Oversized Suedine Zimm', 'Linha Regata Zimm',
+  'Oversized Suedine Zimm', 'Linha Regata Zimm', 'Linha Dry Fit Zimm',
 ].map(value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '')));
 const approvedPiece = (name: string, supplier: string) =>
   PERSONALIZED_PIECES.has([name, supplier].filter(Boolean).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, ''));

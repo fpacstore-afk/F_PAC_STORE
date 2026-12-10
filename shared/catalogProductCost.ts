@@ -11,7 +11,9 @@ const MODEL_SOURCES: Record<string, { supplier: string; product: string }> = {
   'boxy feminina': { supplier: 'Tiggas', product: 'Boxy Feminina' },
   'bermuda linho cargo': { supplier: 'Tiggas', product: 'Linho Cargo' },
   'polo': { supplier: 'Tiggas', product: 'Polo Piquet' },
-  'regata': { supplier: 'Zimm', product: 'Linha Regata' }
+  'regata': { supplier: 'Zimm', product: 'Linha Regata' },
+  'tradicional dry fit': { supplier: 'Zimm', product: 'Linha Dry Fit' },
+  'camiseta dry fit': { supplier: 'Zimm', product: 'Linha Dry Fit' }
 };
 
 export function productCostRecipeKey(product: Record<string, any>) {

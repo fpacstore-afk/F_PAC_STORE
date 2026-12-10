@@ -14,7 +14,7 @@ const PRODUCT_OPTIONS = [
   'Camiseta 30.1 · Tiggas', 'Camiseta Suedine · Tiggas', 'Oversized Suedine · Tiggas',
   'Boxy Feminina · Tiggas', 'Linho Cargo · Tiggas', 'Camiseta 30.1 · Zimm',
   'Camiseta Suedine · Zimm', 'Camiseta Oversized 30.1 · Zimm',
-  'Oversized Suedine · Zimm', 'Linha Regata · Zimm',
+  'Oversized Suedine · Zimm', 'Linha Regata · Zimm', 'Linha Dry Fit · Zimm',
 ];
 const normalizedProduct = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const COLOR_OPTIONS = ['Preto', 'Branco', 'Off White', 'Bege', 'Areia', 'Verde Militar', 'Marrom', 'Azul Marinho'];
