@@ -12,6 +12,7 @@ export const PHOTO_PRICES: PhotoPrice[] = [
   { supplier: 'Zimm', product: 'Linha Regata', file: '1000050736.jpg', tier: [[1,20.90],[10,17.50],[50,14.50],[100,12.90],[500,12.50],[1000,11.90]] },
   { supplier: 'Tiggas', product: 'Oversized Suedine', file: '1000050735.jpg', tier: [[1,54.90],[10,31.90],[30,29.90],[50,28.90],[100,27.90],[300,26.90],[500,25.90],[1000,24.90]] },
   { supplier: 'Tiggas', product: 'Camiseta Suedine', file: '1000050734.jpg', tier: [[1,55.90],[10,31.90],[30,29.90],[50,28.90],[100,27.90],[300,26.90],[500,25.90],[1000,24.90]] },
+  { supplier: 'Tiggas', product: 'Boxy Feminina', file: '1000050733.jpg', tier: [[1,24.90],[10,22.90],[30,19.90],[50,17.90],[100,16.90],[300,15.90],[500,13.90],[1000,12.90]] },
 ];
 
 export function photoPricePreview(catalog: Catalog) {

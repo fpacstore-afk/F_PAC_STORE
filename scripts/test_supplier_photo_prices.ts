@@ -15,6 +15,8 @@ assert.equal(first.catalog.entries.find(e=>e.id==='DRY-ZIMM-140')?.kind,'product
 assert.equal(first.catalog.entries.find(e=>e.kind==='price'&&e.product==='Linha Dry Fit'&&e.minQty===1000)?.cost,13.9);
 assert.equal(first.catalog.entries.find(e=>e.kind==='price'&&e.product==='Oversized Suedine'&&e.supplier==='Tiggas'&&e.minQty===300)?.cost,26.9);
 assert.equal(first.catalog.entries.find(e=>e.kind==='price'&&e.product==='Camiseta 30.1'&&e.supplier==='Zimm Comfort'&&e.minQty===1)?.cost,22.9);
+assert.equal(first.catalog.entries.find(e=>e.kind==='price'&&e.product==='Boxy Feminina'&&e.supplier==='Tiggas'&&e.minQty===1000)?.cost,12.9);
+assert.equal(first.catalog.entries.filter(e=>e.kind==='product'&&e.name==='Boxy Feminina'&&e.supplier==='Tiggas').length,1);
 assert.equal(photoPricePreview(first.catalog).added,0);
 assert.equal(photoPricePreview(first.catalog).changed,0);
 console.log('PASS supplier photos: tier reconciliation, Dry Fit, source preservation and idempotency.');
