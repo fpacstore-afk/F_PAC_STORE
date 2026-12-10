@@ -271,7 +271,7 @@ const base = `http://127.0.0.1:${(server.address() as any).port}/pricing`;
 async function request(path = '', method = 'GET', body?: any, token: string | null = 'manager') { const r = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) }); return { status: r.status, data: await r.json(), headers: r.headers }; }
 try {
   await test('every private route requires admin and disables caching', async () => {
-    for (const [path,method] of [['','GET'],['/import','POST'],['/catalog','PUT'],['/history','GET'],['/history/test','GET'],['/archive/test','GET'],['/quotes/test','GET'],['/quotes/test','PUT']]) {
+    for (const [path,method] of [['','GET'],['/import','POST'],['/catalog','PUT'],['/table','GET'],['/table','PUT'],['/history','GET'],['/history/test','GET'],['/archive/test','GET'],['/quotes/test','GET'],['/quotes/test','PUT']]) {
       assert.equal((await request(path,method,method === 'GET' ? undefined : {},null)).status,401); assert.equal((await request(path,method,method === 'GET' ? undefined : {},'customer')).status,403);
     }
     assert.equal((await request()).headers.get('cache-control'),'private, no-store');
@@ -345,6 +345,16 @@ try {
     for (const title of [123, 'x'.repeat(301)]) {
       assert.equal((await request('/quotes/invalid-title','PUT',{ input: { ...ready, title }, expectedVersion: 0, catalogVersion: 5, status: 'draft' })).status, 400);
     }
+  });
+  await test('price table is private, versioned and rejects incomplete or stale writes', async () => {
+    const initial = await request('/table'); assert.equal(initial.status, 200); assert.equal(initial.data.version, 0);
+    const table = { ...initial.data.table, profiles: [{ productId: 'p', name: 'Peça teste', supplier: 'Fornecedor interno', purchaseCost: null, labor: 4, packaging: 2, consumables: 0, overhead: 0, inboundFreight: 10, outboundFreight: 0, setup: 0, paymentFee: .05, taxRate: 0 }] };
+    const saved = await request('/table', 'PUT', { table, expectedVersion: 0 }); assert.equal(saved.status, 200); assert.equal(saved.data.version, 1);
+    assert.deepEqual((await request('/table')).data.table, table);
+    assert.equal((await request('/table', 'PUT', { table, expectedVersion: 0 })).status, 409);
+    assert.equal((await request('/table', 'PUT', { table: { ...table, profiles: [{ ...table.profiles[0], labor: -1 }] }, expectedVersion: 1 })).status, 400);
+    assert.equal((await request('/table')).data.version, 1);
+    assert.equal((await request('/history')).data.some((event: any) => event.type === 'price_table'), true);
   });
 } finally { await new Promise<void>(resolve => server.close(() => resolve())); resetAuthForTesting(); }
 console.log(`${count} pricing workbench regressions passed.`);
