@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { authenticatedFetch, parseApiJson } from '../../lib/api';
 import { type Catalog, type Entry, emptyCatalog, money, normalize } from '../../../shared/pricingWorkbench';
-import { emptyFixedCosts, emptyFulfillment, emptyPriceTable, newPriceProfile, priceTableRows, quoteProductLabel, supplierQuoteName, validatePriceTable, type FixedCosts, type PriceProfile, type PriceTableConfig, type QuickPrint } from '../../../shared/priceTable';
+import { emptyFixedCosts, emptyFulfillment, emptyPriceTable, newPriceProfile, priceTableRows, quoteProductLabel, shiftedPriceTiers, supplierQuoteName, validatePriceTable, type FixedCosts, type PriceProfile, type PriceTableConfig, type QuickPrint } from '../../../shared/priceTable';
 import { JOINVILLE_NEIGHBORHOOD_TIERS, DEFAULT_SHIPPING_PRICE } from '../../data/shipping';
 import './priceTableCenter.css';
 
@@ -17,6 +17,7 @@ const costFields: { key: keyof PriceProfile; label: string; hint: string }[] = [
   { key: 'setup', label: 'Preparação', hint: 'Custo fixo por pedido, dividido entre as peças' },
 ];
 const parseMoney = (value: string) => value.trim() === '' ? null : Number(value.replace(',', '.'));
+const blankPrint = (): QuickPrint => ({ id: crypto.randomUUID(), width: null, height: null, perPiece: 1 });
 const fixedCostFields: { key: keyof FixedCosts; label: string; hint: string }[] = [
   { key: 'labor', label: 'Mão de obra · por peça', hint: 'R$ 5 por produto' },
   { key: 'consumables', label: 'Outros insumos · por peça', hint: 'Não inclui os materiais detalhados abaixo' },
@@ -33,7 +34,7 @@ export default function PriceTableCenter({ embedded = false }: { embedded?: bool
   const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [dirty, setDirty] = useState(false);
   const [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [selectedId, setSelectedId] = useState(''), [search, setSearch] = useState(''), [supplier, setSupplier] = useState(''), [status, setStatus] = useState('all');
-  const [quantity, setQuantity] = useState(1), [prints, setPrints] = useState<QuickPrint[]>([]), [mode, setMode] = useState<'consult' | 'costs'>('consult');
+  const [quantity, setQuantity] = useState(1), [prints, setPrints] = useState<QuickPrint[]>([blankPrint()]), [marginShift, setMarginShift] = useState(0), [mode, setMode] = useState<'consult' | 'costs'>('consult');
   const [deliveryChoice, setDeliveryChoice] = useState('manual'), [manualDelivery, setManualDelivery] = useState<number | null>(null);
   const [customName, setCustomName] = useState(''), [customSupplier, setCustomSupplier] = useState('');
 
@@ -70,9 +71,13 @@ export default function PriceTableCenter({ embedded = false }: { embedded?: bool
   }, [products, selectedId, table, catalog]);
   const selected = products.find(product => product.id === selectedId);
   const profile = selected && (table.profiles.find(item => item.productId === selected.id) || newPriceProfile(selected));
+  const activePrints = useMemo(() => prints.filter(print => print.width != null || print.height != null), [prints]);
+  const effectiveTiers = useMemo(() => shiftedPriceTiers(table.tiers, marginShift), [table.tiers, marginShift]);
+  const currentTier = [...effectiveTiers].sort((a, b) => b.from - a.from).find(tier => quantity >= tier.from);
+  const baseTier = [...table.tiers].sort((a, b) => b.from - a.from).find(tier => quantity >= tier.from);
   const deliveryCharge = deliveryChoice === 'pickup' ? 0 : deliveryChoice === 'manual' ? manualDelivery
     : deliveryChoice === 'other-joinville' ? DEFAULT_SHIPPING_PRICE : deliveryChoice ? JOINVILLE_NEIGHBORHOOD_TIERS[deliveryChoice] ?? null : null;
-  const rows = useMemo(() => profile ? priceTableRows(profile, catalog, table.tiers, prints, table.fulfillment, deliveryCharge, deliveryChoice === 'pickup', table.fixedCosts) : [], [profile, catalog, table.tiers, table.fulfillment, table.fixedCosts, prints, deliveryCharge, deliveryChoice]);
+  const rows = useMemo(() => profile ? priceTableRows(profile, catalog, effectiveTiers, activePrints, table.fulfillment, deliveryCharge, deliveryChoice === 'pickup', table.fixedCosts) : [], [profile, catalog, effectiveTiers, table.fulfillment, table.fixedCosts, activePrints, deliveryCharge, deliveryChoice]);
   const chosen = rows[quantity - 1];
   const suppliers = [...new Set(products.map(product => product.supplier || 'Sem fornecedor'))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const filtered = products.filter(product => {
@@ -80,7 +85,7 @@ export default function PriceTableCenter({ embedded = false }: { embedded?: bool
     if (!normalize(`${product.name} ${supplierQuoteName(product)} ${product.code || ''}`).includes(normalize(search))) return false;
     if (status === 'all') return true;
     const item = table.profiles.find(profile => profile.productId === product.id) || newPriceProfile(product);
-    const ready = priceTableRows(item, catalog, table.tiers, prints, table.fulfillment, deliveryCharge, deliveryChoice === 'pickup', table.fixedCosts)[0].unitPrice != null;
+    const ready = priceTableRows(item, catalog, effectiveTiers, activePrints, table.fulfillment, deliveryCharge, deliveryChoice === 'pickup', table.fixedCosts)[0].unitPrice != null;
     return status === 'ready' ? ready : !ready;
   });
 
@@ -118,7 +123,7 @@ export default function PriceTableCenter({ embedded = false }: { embedded?: bool
     setSelectedId(product.id); setCustomName(''); setCustomSupplier(''); setDirty(true); setMode('costs'); setError('');
   };
   return <section className={`ptc${embedded ? ' ptc-embedded' : ''}`} aria-label="Tabela de preços">
-    <header className="ptc-hero"><div><span>TABELA DE PREÇOS · CONSULTA INTERNA</span><h1>{embedded ? 'Consulta rápida de preços' : 'Orçamento de 1 a 50 peças'}</h1><p>Escolha o produto, a quantidade e informe o frete para ver o valor do cliente.</p></div><div className="ptc-hero-actions"><button type="button" onClick={() => setMode(mode === 'costs' ? 'consult' : 'costs')}>{mode === 'costs' ? 'Voltar à consulta' : 'Custos fixos e ajustes'}</button></div></header>
+    <header className="ptc-hero"><div><span>TABELA DE PREÇOS · CONSULTA INTERNA</span><h1>{embedded ? 'Consulta rápida de preços' : 'Orçamento de 1 a 50 peças'}</h1><p>Escolha o produto, informe a quantidade, as estampas e o frete para ver o valor do cliente.</p></div><div className="ptc-hero-actions"><button type="button" onClick={() => setMode(mode === 'costs' ? 'consult' : 'costs')}>{mode === 'costs' ? 'Voltar à consulta' : 'Custos fixos e ajustes'}</button></div></header>
     {loading && <p role="status" className="ptc-alert">Carregando produtos e custos...</p>}
     {error && <p role="alert" className="ptc-alert ptc-error">{error}</p>}
     {notice && <p role="status" className="ptc-alert">{notice}</p>}
@@ -127,6 +132,8 @@ export default function PriceTableCenter({ embedded = false }: { embedded?: bool
       <label>Produto / fornecedor<select value={selectedId} onChange={e => setSelectedId(e.target.value)}>{products.map(product => <option key={product.id} value={product.id}>{quoteProductLabel(product)}</option>)}</select></label>
       <label>Quantidade<input type="number" min="1" max="50" step="1" value={quantity} onChange={e => setQuantity(Math.max(1, Math.min(50, Math.floor(Number(e.target.value) || 1))))} /></label>
       <label>Frete ao cliente (R$)<input type="number" min="0" step="0.01" inputMode="decimal" value={deliveryChoice === 'pickup' ? 0 : deliveryChoice === 'manual' ? manualDelivery ?? '' : deliveryCharge ?? ''} onChange={e => { setDeliveryChoice('manual'); setManualDelivery(parseMoney(e.target.value)); }} placeholder="Digite 0 para retirada" /></label>
+      <label>Margem de lucro (%)<input type="number" min="0" max="89" step="0.01" inputMode="decimal" value={currentTier ? Math.round(currentTier.margin * 10000) / 100 : ''} onChange={e => { const value = parseMoney(e.target.value); if (value != null && baseTier) setMarginShift(Math.max(0, Math.min(89, value)) / 100 - baseTier.margin); }} /></label>
+      <small className="ptc-margin-help">Margem da faixa de {baseTier?.from ?? 1}+ peças. Ao ajustar, a diferença acompanha a pirâmide neste orçamento. <button type="button" disabled={!marginShift} onClick={() => setMarginShift(0)}>Restaurar margem padrão</button></small>
     </div> : <div className="ptc-filters"><label>Pesquisar produto<input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Produto ou fornecedor" /></label><label>Fornecedor<select value={supplier} onChange={e => setSupplier(e.target.value)}><option value="">Todos</option>{suppliers.map(name => <option key={name}>{name}</option>)}</select></label><label>Situação<select value={status} onChange={e => setStatus(e.target.value)}><option value="all">Todos</option><option value="ready">Com preço calculado</option><option value="pending">Custos pendentes</option></select></label><span>{filtered.length} produto(s)</span></div>}
       <div className={`ptc-layout${mode === 'consult' ? ' ptc-layout-consult' : ''}`}>{mode === 'costs' && <aside className="ptc-products" aria-label="Produtos para orçamento">{filtered.map(product => <button type="button" key={product.id} aria-current={selectedId === product.id ? 'true' : undefined} onClick={() => setSelectedId(product.id)}><strong>{product.name}</strong><small>{supplierQuoteName(product) || 'Fornecedor não informado'}</small></button>)}{!filtered.length && <p>Nenhum produto encontrado.</p>}</aside>}
         <div className="ptc-main">{selected && profile ? <>{mode === 'costs' && <div className="ptc-heading"><div><small>{supplierQuoteName(selected) || 'Produto cadastrado na tabela'}</small><h2>{profile.name}</h2></div><button type="button" onClick={() => setMode('consult')}>Voltar à consulta</button></div>}
@@ -152,27 +159,26 @@ export default function PriceTableCenter({ embedded = false }: { embedded?: bool
                   <option value="other-joinville">Outro bairro de Joinville · {money(DEFAULT_SHIPPING_PRICE)}</option>
                 </select></label>
               </details>
-              <details open={prints.length > 0 || undefined}><summary>Estampas {prints.length ? `· ${prints.length} tipo(s)` : '· nenhuma'}</summary>
-              <button type="button" onClick={() => setPrints(current => [...current, { id: crypto.randomUUID(), width: null, height: null, perPiece: 1 }])}>+ Adicionar estampa</button>
+            </div>
+            <div className="ptc-card ptc-artwork"><div className="ptc-artwork-title"><div><h3>Estampas</h3><small>Deixe as medidas vazias para produto sem estampa. A quantidade é por produto.</small></div><button type="button" onClick={() => setPrints(current => [...current, blankPrint()])}>+ Outra estampa</button></div>
               {prints.map((print, index) => <div className="ptc-print" key={print.id}>
                 <strong>Estampa {index + 1}</strong>
-                <label>Largura (cm)<input type="number" min="0.1" step="0.1" value={print.width ?? ''} onChange={e => setPrints(current => current.map(p => p.id === print.id ? { ...p, width: parseMoney(e.target.value) } : p))} /></label>
-                <label>Altura (cm)<input type="number" min="0.1" step="0.1" value={print.height ?? ''} onChange={e => setPrints(current => current.map(p => p.id === print.id ? { ...p, height: parseMoney(e.target.value) } : p))} /></label>
-                <label>Por peça<input type="number" min="1" step="1" value={print.perPiece} onChange={e => setPrints(current => current.map(p => p.id === print.id ? { ...p, perPiece: Number(e.target.value) } : p))} /></label>
-                <button type="button" onClick={() => setPrints(current => current.filter(p => p.id !== print.id))} aria-label={'Remover estampa ' + (index + 1)}>Remover</button>
+                <label>Quantidade por peça<input type="number" min="1" max="100" step="1" value={print.perPiece} onChange={e => setPrints(current => current.map(p => p.id === print.id ? { ...p, perPiece: Number(e.target.value) } : p))} /></label>
+                <label>Largura (cm)<input type="number" min="0.1" step="0.1" inputMode="decimal" value={print.width ?? ''} onChange={e => setPrints(current => current.map(p => p.id === print.id ? { ...p, width: parseMoney(e.target.value) } : p))} placeholder="cm" /></label>
+                <label>Altura (cm)<input type="number" min="0.1" step="0.1" inputMode="decimal" value={print.height ?? ''} onChange={e => setPrints(current => current.map(p => p.id === print.id ? { ...p, height: parseMoney(e.target.value) } : p))} placeholder="cm" /></label>
+                <button type="button" onClick={() => setPrints(current => current.length === 1 ? [blankPrint()] : current.filter(p => p.id !== print.id))} aria-label={'Limpar estampa ' + (index + 1)}>Limpar</button>
               </div>)}
-              <small>DTF proporcional à área de cada estampa e à faixa por metragem estimada. A compra da folha inteira não é cobrada em uma única arte. O frete desta tabela é cobrado em qualquer quantidade; a promoção da loja não se aplica.</small>
-              </details>
+              <small>DTF proporcional à área utilizada. A folha inteira não é cobrada em uma única estampa.</small>
             </div>
             <div className="ptc-summary">
               <div><small>Valor por peça · {quantity} unidade(s)</small><strong>{money(chosen?.unitPrice)}</strong></div>
               <div><small>Frete ao cliente</small><strong>{money(deliveryCharge)}</strong></div>
               <div className="ptc-total"><small>Total para o cliente</small><strong>{money(chosen?.total)}</strong></div>
             </div>
-            {prints.length > 0 && <p className="ptc-print-cost">DTF proporcional por peça: <strong>{money(chosen?.dtfUnitCost)}</strong></p>}
+            {activePrints.length > 0 && <p className="ptc-print-cost">DTF proporcional por peça: <strong>{money(chosen?.dtfUnitCost)}</strong></p>}
             <button type="button" className="ptc-copy" disabled={chosen?.total == null} onClick={async () => {
               if (!chosen?.total || !selected) return;
-              const stampText = prints.length ? ` Estampas: ${prints.map(print => `${print.perPiece} de ${print.width} × ${print.height} cm por peça`).join('; ')}.` : '';
+              const stampText = activePrints.length ? ` Estampas: ${activePrints.map(print => `${print.perPiece} de ${print.width} × ${print.height} cm por peça`).join('; ')}.` : '';
               const message = `${quantity} × ${selected.name}: ${money(chosen.unitPrice)} por peça. Produtos: ${money(chosen.productTotal)}. Frete: ${money(deliveryCharge)}. Total: ${money(chosen.total)}.${stampText}`;
               try { await navigator.clipboard.writeText(message); setNotice('Valor copiado para enviar ao cliente.'); }
               catch { setError('Não foi possível copiar automaticamente.'); }

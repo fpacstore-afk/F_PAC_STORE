@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { emptyCatalog, type Catalog } from '../shared/pricingWorkbench';
-import { emptyPriceTable, newPriceProfile, priceTableRows, proportionalDtf, validatePriceTable } from '../shared/priceTable';
+import { emptyPriceTable, newPriceProfile, priceTableRows, proportionalDtf, shiftedPriceTiers, validatePriceTable } from '../shared/priceTable';
 
 const catalog: Catalog = { ...emptyCatalog(), entries: [
   { id: 'tiggas', kind: 'product', name: 'Oversized Suedine', supplier: 'Tiggas', status: 'Confirmado', active: true, source: { kind: 'app' } },
@@ -12,6 +12,11 @@ table.fulfillment = { bag: 3, flyer: .2, sticker: .1, bagCapacity: 3 };
 table.profiles.push(profile); validatePriceTable(table);
 const calculate = (p = profile, c = catalog, art = [] as {id:string;width:number|null;height:number|null;perPiece:number}[], freight: number|null = 0) => priceTableRows(p,c,table.tiers,art,table.fulfillment,freight);
 const rows = calculate();
+const lowerMargin = shiftedPriceTiers(table.tiers, -.1);
+assert.deepEqual(lowerMargin.map(tier => tier.margin), [.4,.35,.3,.25,.2]);
+assert.ok(priceTableRows(profile,catalog,lowerMargin,[],table.fulfillment)[0].unitPrice! < rows[0].unitPrice!);
+assert.ok(priceTableRows(profile,catalog,lowerMargin,[],table.fulfillment).every((row, i, all) => !i || row.unitPrice! <= all[i-1].unitPrice!));
+assert.equal(table.tiers[0].margin,.5,'The quote adjustment must not change saved margins');
 assert.equal(rows.length, 50);
 assert.equal(rows[0].unitCost, 50.2);
 assert.equal(rows[0].unitPrice, 111.56);
@@ -56,6 +61,20 @@ assert.ok(Math.abs(standardized[3].unitCost! - (24.9+5+.42859+2*1.6115/4+.32495+
 assert.equal(standardized[0].total, Number((standardized[0].productTotal!+12).toFixed(2)));
 const overridden = priceTableRows({ ...standard, labor: 8 },catalog,table.tiers,[],receiptCosts,12,false,shared);
 assert.ok(Math.abs(overridden[0].unitCost! - standardized[0].unitCost! - 3) < 1e-9);
+const zimmCatalog: Catalog = { ...catalog, entries: [
+  { ...catalog.entries[0], id: 'comfort', name: 'Camiseta 30.1', supplier: 'Zimm', code: 'ZIM-001' },
+  { ...catalog.entries[0], id: 'premium', name: 'Camiseta 30.1', supplier: 'Zimm', code: 'ZIM-005' },
+  ...[1,10,50].flatMap((minQty, index) => [
+    { ...catalog.entries[1], id: 'comfort'+minQty, name: 'Comfort', product: 'Camiseta 30.1', supplier: 'Zimm', line: 'Comfort', minQty, cost: [22.9,18.5,16.5][index] },
+    { ...catalog.entries[1], id: 'premium'+minQty, name: 'Premium', product: 'Camiseta 30.1', supplier: 'Zimm', line: 'Premium', minQty, cost: [29.9,24.9,20.9][index] },
+  ]),
+] };
+const comfort = priceTableRows({ ...standard, productId: 'comfort' },zimmCatalog,table.tiers,[],receiptCosts,0,false,shared);
+const premium = priceTableRows({ ...standard, productId: 'premium' },zimmCatalog,table.tiers,[],receiptCosts,0,false,shared);
+assert.ok(comfort[0].unitPrice != null && premium[0].unitPrice != null);
+assert.ok(Math.abs(premium[0].unitCost! - comfort[0].unitCost! - 7) < 1e-9);
+assert.ok(Math.abs(premium[9].unitCost! - comfort[9].unitCost! - 6.4) < 1e-9);
+assert.ok(Math.abs(premium[49].unitCost! - comfort[49].unitCost! - 4.4) < 1e-9);
 const conflicting = { ...catalog, entries: [...catalog.entries, { ...catalog.entries[1], id: 'duplicate' }] };
 assert.equal(calculate(profile, conflicting)[0].unitPrice, null);
 const increasing = { ...catalog, entries: catalog.entries.map(entry => entry.id === 'cost10' ? { ...entry, cost: 100 } : entry) };
