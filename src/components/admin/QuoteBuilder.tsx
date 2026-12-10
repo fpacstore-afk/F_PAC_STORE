@@ -4,6 +4,7 @@ import {
   type Catalog, type ItemInput, type PrintInput, type QuoteInput,
   calculateQuote, money, normalize, round,
 } from '../../../shared/pricingWorkbench';
+import { quoteProductLabel } from '../../../shared/priceTable';
 
 type QuoteResult = ReturnType<typeof calculateQuote>;
 type ItemResult = QuoteResult['items'][number];
@@ -109,7 +110,7 @@ function PieceEditor({ catalog, item, result, onChange }: {
           color: next?.colors?.length === 1 ? next.colors[0] : '', size: next?.sizes?.length === 1 ? next.sizes[0] : '',
           manualGarmentCost: null });
       }}><option value="">Escolha a peça</option>{item.productId && !product && <option value={item.productId}>Produto indisponível</option>}
-        {matches.map(entry => <option key={entry.id} value={entry.id}>{entry.name} · {entry.supplier || 'Sem fornecedor'}{entry.code ? ` · ${entry.code}` : ''}</option>)}</Options>
+        {matches.map(entry => <option key={entry.id} value={entry.id}>{quoteProductLabel(entry)}</option>)}</Options>
       {(lines.length > 1 || !!item.line) && <Options label="Linha do fornecedor" value={item.line} onChange={line => set({ line })}>
         <option value="">{lines.includes('') ? 'Padrão' : 'Escolha a linha'}</option>
         {item.line && !lines.includes(item.line) && <option value={item.line}>{item.line} · indisponível</option>}
