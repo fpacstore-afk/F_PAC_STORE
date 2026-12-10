@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import QuoteBuilder from './QuoteBuilder';
+import PriceTableCenter from './PriceTableCenter';
 import StampSimulator from './StampSimulator';
 import DtfPackingPreview from './DtfPackingPreview';
 import { authenticatedFetch, parseApiJson } from '../../lib/api';
@@ -81,7 +82,7 @@ function Settings({ catalog, onSave }: { catalog: Catalog; onSave: (c: Catalog) 
 
 export default function PricingWorkbench() {
   const [catalog, setCatalog] = useState<Catalog>(emptyCatalog()), [version, setVersion] = useState(0), [importId, setImportId] = useState<string | null>(null), [quotes, setQuotes] = useState<any[]>([]);
-  const [tab, setTab] = useState('quote'), [kind, setKind] = useState<Kind>('product'), [search, setSearch] = useState(''), [inactive, setInactive] = useState(false), [showLegacyProducts, setShowLegacyProducts] = useState(false), [editing, setEditing] = useState<Entry | null>(null);
+  const [tab, setTab] = useState('quick'), [kind, setKind] = useState<Kind>('product'), [search, setSearch] = useState(''), [inactive, setInactive] = useState(false), [showLegacyProducts, setShowLegacyProducts] = useState(false), [editing, setEditing] = useState<Entry | null>(null);
   const [busy, setBusy] = useState(false), [message, setMessage] = useState(''), [loaded, setLoaded] = useState(false), [importText, setImportText] = useState('');
   const [quote, setQuote] = useState<QuoteInput>(() => newQuote(emptyCatalog())), [record, setRecord] = useState<any>(null), [dirty, setDirty] = useState(false);
   const [draftId, setDraftId] = useState(uid);
@@ -111,11 +112,12 @@ export default function PricingWorkbench() {
     await load();
   }
   const filtered = catalog.entries.filter(e => e.kind === kind && (inactive || e.active) && (showLegacyProducts || approvedProduct(e)) && normalize([e.name,e.supplier,e.code,e.product,e.line,e.notes].join(' ')).includes(normalize(search)));
-  const tabs = [['quotes','Histórico'],['quote','Montar orçamento'],['stamps','Calculadora de estampas']];
+  const tabs = [['quick','Consulta rápida'],['quote','Orçamento completo'],['quotes','Histórico'],['stamps','Calculadora de estampas']];
   return <section className="pw"><header className="pw-header"><div><small>F PAC STORE · GESTÃO</small><h1>Orçamentos</h1><p>Da primeira peça à proposta pronta para o cliente.</p></div><div className="pw-header-actions"><button onClick={() => navigate('catalog')}>Cadastros e ajustes</button><button className="pw-primary" disabled={!loaded || busy} onClick={fresh}>+ Novo orçamento</button></div></header>
     <nav aria-label="Abas de orçamentos">{tabs.map(([id, name]) => <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => navigate(id)}>{name}</button>)}</nav>
     {busy && <p role="status">Carregando / salvando...</p>}{message && <div className="pw-alert" role="status">{message}</div>}{dirty && <p className="pw-dirty">Orçamento com alterações não salvas.</p>}
     {!loaded ? <button onClick={() => void run(() => load(true))}>Tentar carregar novamente</button> : <div className="pw-body">
+    {tab === 'quick' && <PriceTableCenter embedded />}
     {tab === 'quote' && <>
       {record && <p className="pw-alert">{dirty ? 'Recalculando com os cadastros atuais.' : `Consulta à memória salva da base versão ${record.catalogVersion}.`}{!locked && !dirty && <button onClick={() => { setDirty(true); setMessage('Valores recalculados. Revise antes de salvar.'); }}>Atualizar preços pela base atual</button>}</p>}
       <QuoteBuilder key={draftId} catalog={catalog} quote={quote} result={result} disabled={locked || busy} locked={locked} onChange={updateQuote}

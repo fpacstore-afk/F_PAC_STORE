@@ -47,6 +47,15 @@ const receiptRows = priceTableRows(receiptProfile,catalog,table.tiers,[],receipt
 assert.ok(Math.abs(receiptRows[0].unitCost! - (24.9+5+.42859+1+1.6115+.32495+90/77)) < 1e-9);
 assert.ok(Math.abs(receiptRows[2].unitCost! - (24.9+5+.42859+1+1.6115/3+.32495+90/77)) < 1e-9);
 assert.ok(Math.abs(receiptRows[3].unitCost! - (24.9+5+.42859+1+2*1.6115/4+.32495+90/77)) < 1e-9);
+const shared = { labor: 5, consumables: 0, overhead: 0, inboundFreight: 0, setup: 0, taxRate: 0 };
+const standard = { ...newPriceProfile(catalog.entries[0]), paymentFee: .05 };
+const standardized = priceTableRows(standard,catalog,table.tiers,[],receiptCosts,12,false,shared);
+assert.ok(Math.abs(standardized[0].unitCost! - (24.9+5+.42859+1.6115+.32495+90/77)) < 1e-9);
+assert.ok(Math.abs(standardized[2].unitCost! - (24.9+5+.42859+1.6115/3+.32495+90/77)) < 1e-9);
+assert.ok(Math.abs(standardized[3].unitCost! - (24.9+5+.42859+2*1.6115/4+.32495+90/77)) < 1e-9);
+assert.equal(standardized[0].total, Number((standardized[0].productTotal!+12).toFixed(2)));
+const overridden = priceTableRows({ ...standard, labor: 8 },catalog,table.tiers,[],receiptCosts,12,false,shared);
+assert.ok(Math.abs(overridden[0].unitCost! - standardized[0].unitCost! - 3) < 1e-9);
 const conflicting = { ...catalog, entries: [...catalog.entries, { ...catalog.entries[1], id: 'duplicate' }] };
 assert.equal(calculate(profile, conflicting)[0].unitPrice, null);
 const increasing = { ...catalog, entries: catalog.entries.map(entry => entry.id === 'cost10' ? { ...entry, cost: 100 } : entry) };
@@ -60,5 +69,6 @@ for (const invalid of [
   { ...table, fulfillment: { ...table.fulfillment, bagCapacity: 0 } },
   { ...table, fulfillment: { ...transparent, tag: -1 } },
   { ...table, fulfillment: { ...transparent, tagPin: -1 } },
+  { ...table, fixedCosts: { ...shared, taxRate: .9 } },
 ]) assert.throws(() => validatePriceTable(invalid));
 console.log('PASS pricing table: supplier tiers, bags, flyers, stickers, proportional DTF, separate freight and validation.');

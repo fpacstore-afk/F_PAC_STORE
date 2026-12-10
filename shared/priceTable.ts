@@ -9,7 +9,8 @@ export type PriceProfile = {
   setup: number | null; paymentFee: number | null; taxRate: number | null;
 };
 export type FulfillmentCosts = { bag: number | null; flyer: number | null; sticker: number | null; transparentBag?: number | null; tag?: number | null; sizeLabel?: number | null; tagPin?: number | null; bagCapacity: number };
-export type PriceTableConfig = { tiers: PriceTier[]; profiles: PriceProfile[]; fulfillment?: FulfillmentCosts };
+export type FixedCosts = Pick<PriceProfile, 'labor' | 'consumables' | 'overhead' | 'inboundFreight' | 'setup' | 'taxRate'>;
+export type PriceTableConfig = { tiers: PriceTier[]; profiles: PriceProfile[]; fulfillment?: FulfillmentCosts; fixedCosts?: FixedCosts };
 export type QuickPrint = { id: string; width: number | null; height: number | null; perPiece: number };
 export type PriceRow = { quantity: number; unitCost: number | null; unitPrice: number | null; productTotal: number | null; total: number | null; margin: number; dtfUnitCost: number | null; issues: string[]; notes: string[]; progressionIssue: boolean };
 
@@ -19,7 +20,8 @@ export const DEFAULT_PRICE_TIERS: PriceTier[] = [
   { from: 11, margin: .35 }, { from: 21, margin: .3 },
 ];
 export const emptyFulfillment = (): FulfillmentCosts => ({ bag: null, flyer: null, sticker: null, transparentBag: null, tag: null, sizeLabel: null, tagPin: null, bagCapacity: 3 });
-export const emptyPriceTable = (): PriceTableConfig => ({ tiers: DEFAULT_PRICE_TIERS.map(tier => ({ ...tier })), profiles: [], fulfillment: emptyFulfillment() });
+export const emptyFixedCosts = (): FixedCosts => ({ labor: null, consumables: null, overhead: null, inboundFreight: null, setup: null, taxRate: null });
+export const emptyPriceTable = (): PriceTableConfig => ({ tiers: DEFAULT_PRICE_TIERS.map(tier => ({ ...tier })), profiles: [], fulfillment: emptyFulfillment(), fixedCosts: emptyFixedCosts() });
 export const newPriceProfile = (product: Pick<Entry, 'id' | 'name' | 'supplier'>): PriceProfile => ({
   productId: product.id, name: product.name, supplier: product.supplier || '',
   purchaseCost: null, labor: null, packaging: null, consumables: null, overhead: null,
@@ -42,6 +44,10 @@ export function validatePriceTable(value: unknown): asserts value is PriceTableC
     for (const key of ['bag','flyer','sticker'] as const) if (!validMoney(data.fulfillment[key])) throw new Error(`Custo de ${key} inválido.`);
     for (const key of ['transparentBag','tag','sizeLabel','tagPin'] as const) if (data.fulfillment[key] !== undefined && !validMoney(data.fulfillment[key])) throw new Error(`Custo de ${key} inválido.`);
   }
+  if (data.fixedCosts != null) {
+    for (const key of ['labor','consumables','overhead','inboundFreight','setup','taxRate'] as const) if (!validMoney(data.fixedCosts[key])) throw new Error(`Custo fixo inválido: ${key}.`);
+    if (data.fixedCosts.taxRate != null && data.fixedCosts.taxRate >= .9) throw new Error('Impostos devem ser menores que 90%.');
+  }
   const ids = new Set<string>();
   for (const p of data.profiles) {
     if (!p || typeof p.productId !== 'string' || !/^[a-zA-Z0-9:_-]{1,100}$/.test(p.productId) || ids.has(p.productId) || typeof p.name !== 'string' || !p.name.trim() || p.name.length > 200 || typeof p.supplier !== 'string' || p.supplier.length > 150) throw new Error('Produto da tabela inválido ou duplicado.');
@@ -59,6 +65,11 @@ export function supplierQuoteName(product: Pick<Entry, 'name' | 'supplier' | 'co
     if (product.code === 'ZIM-005') return 'Zimm Premium';
   }
   return product.supplier || '';
+}
+
+/** Short customer-facing selection label; keep supplier lines distinct without exposing SKU codes. */
+export function quoteProductLabel(product: Pick<Entry, 'name' | 'supplier' | 'code'>): string {
+  return `${product.name} · ${supplierQuoteName(product) || 'Fornecedor não informado'}`;
 }
 
 export function proportionalDtf(prints: QuickPrint[], quantity: number, catalog: Catalog) {
@@ -81,7 +92,8 @@ export function proportionalDtf(prints: QuickPrint[], quantity: number, catalog:
   return { unitCost, meters, rate };
 }
 
-export function priceTableRows(profile: PriceProfile, catalog: Catalog, tiers: PriceTier[], prints: QuickPrint[], fulfillment: FulfillmentCosts = emptyFulfillment(), deliveryCharge: number | null = 0, pickup = false): PriceRow[] {
+export function priceTableRows(input: PriceProfile, catalog: Catalog, tiers: PriceTier[], prints: QuickPrint[], fulfillment: FulfillmentCosts = emptyFulfillment(), deliveryCharge: number | null = 0, pickup = false, fixedCosts: FixedCosts = emptyFixedCosts()): PriceRow[] {
+  const profile = { ...input, ...Object.fromEntries((['labor','consumables','overhead','inboundFreight','setup','taxRate'] as const).map(key => [key, input[key] ?? fixedCosts[key]])) } as PriceProfile;
   const sorted = [...tiers].sort((a, b) => a.from - b.from);
   const product = catalog.entries.find(e => e.id === profile.productId && e.kind === 'product');
   let previousPrice: number | null = null;
