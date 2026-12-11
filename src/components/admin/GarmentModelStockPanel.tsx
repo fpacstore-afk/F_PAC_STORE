@@ -1,3 +1,4 @@
+import { EditableNumberInput } from '../EditableNumberInput';
 import React, { useEffect, useRef, useState } from 'react';
 import { authenticatedFetch, parseApiJson } from '../../lib/api';
 import { garmentFamily } from '../../../shared/garmentModels';
@@ -30,7 +31,7 @@ export function GarmentModelStockPanel() {
       <label className="text-xs">Estoque misturado de origem<select className={inputClass} value={sourceId} onChange={event => { setSourceId(event.target.value); setVariantKey(''); setModelId(''); pending.current = null; }}><option value="">Escolha a base</option>{mixed.map((p: any) => <option key={p.id} value={p.id}>{p.name} · {p.sku || p.id}</option>)}</select></label>
       <label className="text-xs">Fornecedor e modelo de destino<select className={inputClass} value={modelId} onChange={event => { setModelId(event.target.value); pending.current = null; }}><option value="">Escolha a ficha exata</option>{choices.map((p: any) => <option key={p.garmentModelId} value={p.garmentModelId}>{p.supplierName} · {p.sourceProductName} · {p.garmentModelName}</option>)}</select></label>
       <label className="text-xs">Cor e tamanho<select className={inputClass} value={variantKey} onChange={event => { setVariantKey(event.target.value); pending.current = null; }}><option value="">Escolha a variação</option>{Object.entries(stock?.variants || {}).map(([key, value]: [string, any]) => <option key={key} value={key}>{key.replace(/_([^_]*)$/, ' · $1')} · físico {value.physicalQuantity ?? value.stock ?? 0}</option>)}</select></label>
-      <label className="text-xs">Quantidade contada deste fornecedor<input className={inputClass} type="number" min="1" max={Math.max(0, physical - reserved)} value={quantity} onChange={event => { setQuantity(event.target.value); pending.current = null; }} /></label>
+      <label className="text-xs">Quantidade contada deste fornecedor<EditableNumberInput className={inputClass} type="number" min="1" max={Math.max(0, physical - reserved)} value={quantity} onChange={event => { setQuantity(event.target.value); pending.current = null; }} /></label>
     </div>
     {variant && <p className="my-3 text-sm">Físico: {physical} · Reservado: {reserved} · Livre para separar: {Math.max(0, physical - reserved)}</p>}
     <button disabled={busy || !sourceId || !modelId || !variantKey || !Number.isSafeInteger(Number(quantity)) || Number(quantity) <= 0} className="mt-3 min-h-11 rounded-lg bg-[#eab308] px-4 text-sm font-bold disabled:opacity-50" onClick={() => void run(async () => {

@@ -1,3 +1,4 @@
+import { EditableNumberInput } from './EditableNumberInput';
 import { isConfirmedReceivable } from '../../shared/managementOverview';
 import { financialDateKey } from '../../shared/cashFlow';
 import { PaymentCorrectionForm } from './admin/financial/PaymentCorrectionForm';
@@ -986,7 +987,7 @@ export default function AdminAccountsReceivable({ initialSearchTerm = '', confir
                   <label className="text-[9px] font-black uppercase tracking-wider text-black block mb-1">
                     Valor a Estornar (R$) *
                   </label>
-                  <input
+                  <EditableNumberInput
                     type="number"
                     step="0.01"
                     min="0.01"

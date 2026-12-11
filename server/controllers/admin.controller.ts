@@ -70,7 +70,7 @@ export async function updateOrderProductionStatus(req: Request, res: Response) {
 
       const orderData = orderSnap.data()!;
       if (['reserved', 'charging'].includes(orderData.posState)) {
-        throw Object.assign(new Error('Confirme ou cancele esta venda no PDV.'), { status: 409, code: 'POS_SALE_PENDING' });
+        throw Object.assign(new Error('Venda legada pendente de conciliação. Confira pagamento e reserva antes de alterar.'), { status: 409, code: 'POS_SALE_PENDING' });
       }
 
 
@@ -723,7 +723,7 @@ export async function updateOrderPaymentStatus(req: Request, res: Response) {
 
       const orderData = orderSnap.data()!;
       if (['reserved', 'charging'].includes(orderData.posState)) {
-        throw Object.assign(new Error('Confirme ou cancele esta venda no PDV.'), { status: 409, code: 'POS_SALE_PENDING' });
+        throw Object.assign(new Error('Venda legada pendente de conciliação. Confira pagamento e reserva antes de alterar.'), { status: 409, code: 'POS_SALE_PENDING' });
       }
 
       const priorEvent = await transaction.get(db.collection('financial_events').doc(deriveLedgerEventId(requestedIdempotencyKey)));
@@ -1413,7 +1413,7 @@ export async function updateOrderShippingStatus(req: Request, res: Response) {
 
       const orderData = orderSnap.data()!;
       if (['reserved', 'charging'].includes(orderData.posState)) {
-        throw Object.assign(new Error('Confirme ou cancele esta venda no PDV.'), { status: 409, code: 'POS_SALE_PENDING' });
+        throw Object.assign(new Error('Venda legada pendente de conciliação. Confira pagamento e reserva antes de alterar.'), { status: 409, code: 'POS_SALE_PENDING' });
       }
 
       const isForcedLifecycleCompletion = forceLifecycleCompletion === true;
@@ -1791,7 +1791,7 @@ export async function registerManualPaymentController(req: Request, res: Respons
 
       const orderData = orderSnap.data()!;
       if (['reserved', 'charging'].includes(orderData.posState)) {
-        throw Object.assign(new Error('Confirme ou cancele esta venda no PDV.'), { status: 409, code: 'POS_SALE_PENDING' });
+        throw Object.assign(new Error('Venda legada pendente de conciliação. Confira pagamento e reserva antes de alterar.'), { status: 409, code: 'POS_SALE_PENDING' });
       }
 
       const currentPaid = getOrderPaidAmount(orderData);

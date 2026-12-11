@@ -1,3 +1,4 @@
+import { EditableNumberInput } from '../../EditableNumberInput';
 import { financialDateKey, orderSaleDateKey } from '../../../../shared/cashFlow';
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -532,7 +533,7 @@ export function OrderFinancialDrawer({
                 <label className="text-[8.5px] font-black uppercase tracking-wider text-black block mb-1">
                   Valor a Estornar (R$) *
                 </label>
-                <input
+                <EditableNumberInput
                   type="number"
                   step="0.01"
                   min="0.01"

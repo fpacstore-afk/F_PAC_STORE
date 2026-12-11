@@ -1,3 +1,4 @@
+import { EditableNumberInput } from './EditableNumberInput';
 import { isAdminIdentity } from '../../shared/adminIdentity';
 import { StockValuation, type ValuedProduct } from './admin/StockValuation';
 import { GarmentModelStockPanel } from './admin/GarmentModelStockPanel';
@@ -1661,7 +1662,7 @@ export function AdminStockCenter() {
 
                       <div>
                         <label className="block text-[8px] font-black uppercase tracking-wider text-gray-400 mb-1">Preço Público (R$)</label>
-                        <input 
+                        <EditableNumberInput
                           type="number"
                           step="0.01"
                           value={editPrice}

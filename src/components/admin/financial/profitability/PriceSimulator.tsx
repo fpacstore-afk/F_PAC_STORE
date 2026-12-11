@@ -1,3 +1,4 @@
+import { EditableNumberInput } from '../../../EditableNumberInput';
 import React, { useState, useMemo } from 'react';
 import { 
   Calculator, 
@@ -233,7 +234,7 @@ export const PriceSimulator: React.FC<PriceSimulatorProps> = ({ products = [] })
               </label>
               <div className="relative">
                 <span className="absolute left-3 top-2.5 text-xs font-mono text-gray-400">R$</span>
-                <input
+                <EditableNumberInput
                   type="number"
                   step="0.10"
                   min="0"
@@ -255,7 +256,7 @@ export const PriceSimulator: React.FC<PriceSimulatorProps> = ({ products = [] })
               </label>
               <div className="relative">
                 <span className="absolute left-3 top-2.5 text-xs font-mono text-gray-400">R$</span>
-                <input
+                <EditableNumberInput
                   type="number"
                   step="0.50"
                   min="0"
@@ -273,7 +274,7 @@ export const PriceSimulator: React.FC<PriceSimulatorProps> = ({ products = [] })
                 <span className="text-amber-600 font-mono font-bold">{discountPercent === '' ? '—' : `${discountPercent}%`}</span>
               </label>
               <div className="relative">
-                <input
+                <EditableNumberInput
                   type="number"
                   step="1"
                   min="0"
@@ -292,7 +293,7 @@ export const PriceSimulator: React.FC<PriceSimulatorProps> = ({ products = [] })
                 <span className="text-[#eab308] font-mono font-bold">{desiredMarginPercent}%</span>
               </label>
               <div className="relative">
-                <input
+                <EditableNumberInput
                   type="number"
                   step="1"
                   min="1"
@@ -309,7 +310,7 @@ export const PriceSimulator: React.FC<PriceSimulatorProps> = ({ products = [] })
               <label className="text-[9px] font-black uppercase text-gray-600 tracking-wider">
                 Taxa Gateway (%)
               </label>
-              <input
+              <EditableNumberInput
                 type="number"
                 step="0.01"
                 min="0"
@@ -325,7 +326,7 @@ export const PriceSimulator: React.FC<PriceSimulatorProps> = ({ products = [] })
               <label className="text-[9px] font-black uppercase text-gray-600 tracking-wider">
                 Taxa Fixa Gateway (R$)
               </label>
-              <input
+              <EditableNumberInput
                 type="number"
                 step="0.10"
                 min="0"
@@ -340,7 +341,7 @@ export const PriceSimulator: React.FC<PriceSimulatorProps> = ({ products = [] })
               <label className="text-[9px] font-black uppercase text-gray-600 tracking-wider">
                 Custo Real do Frete (R$)
               </label>
-              <input
+              <EditableNumberInput
                 type="number"
                 step="1"
                 min="0"
@@ -355,7 +356,7 @@ export const PriceSimulator: React.FC<PriceSimulatorProps> = ({ products = [] })
               <label className="text-[9px] font-black uppercase text-gray-600 tracking-wider">
                 Frete Cobrado Cliente (R$)
               </label>
-              <input
+              <EditableNumberInput
                 type="number"
                 step="1"
                 min="0"
@@ -374,7 +375,7 @@ export const PriceSimulator: React.FC<PriceSimulatorProps> = ({ products = [] })
             </label>
             <div className="relative">
               <span className="absolute left-3 top-2.5 text-xs font-mono text-gray-400">R$</span>
-              <input
+              <EditableNumberInput
                 type="number"
                 step="0.50"
                 min="0"

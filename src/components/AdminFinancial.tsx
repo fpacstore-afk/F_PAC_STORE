@@ -1,3 +1,4 @@
+import { EditableNumberInput } from './EditableNumberInput';
 import { purchasedQuantity } from '../../shared/customerPurchases';
 import { ownBrandSaleItems } from '../../shared/ownBrandPerformance';
 import { MonthlyCloseout } from './admin/financial/MonthlyCloseout';
@@ -2082,7 +2083,7 @@ export function AdminFinancial({ initialSubTab = 'dashboard', selectedOrderId }:
                            </div>
                            <div className="space-y-1 col-span-1">
                              <label className="text-[9px] font-black uppercase text-gray-400 tracking-wider">Venda (R$)</label>
-                             <input 
+                             <EditableNumberInput
                                required 
                                type="number" 
                                step="0.01" 
@@ -2094,7 +2095,7 @@ export function AdminFinancial({ initialSubTab = 'dashboard', selectedOrderId }:
                            </div>
                            <div className="space-y-1 col-span-1">
                              <label className="text-[9px] font-black uppercase text-gray-400 tracking-wider">Custo COGS (R$)</label>
-                             <input 
+                             <EditableNumberInput
                                type="number" 
                                step="0.01" 
                                readOnly={!!newProductAutomaticCost}
@@ -2108,7 +2109,7 @@ export function AdminFinancial({ initialSubTab = 'dashboard', selectedOrderId }:
                            </div>
                            <div className="space-y-1 col-span-1">
                              <label className="text-[9px] font-black uppercase text-gray-400 tracking-wider">Estoque Inicial</label>
-                             <input 
+                             <EditableNumberInput
                                type="number" 
                                value={newProdForm.stock} 
                                onChange={e => setNewProdForm({...newProdForm, stock: e.target.value})} 
@@ -2406,12 +2407,12 @@ export function AdminFinancial({ initialSubTab = 'dashboard', selectedOrderId }:
                      <div className="grid grid-cols-2 gap-3">
                        <div className="space-y-1">
                           <label className="text-[9px] font-black uppercase text-gray-400 tracking-wider">Cliques Estimados</label>
-                          <input type="number" value={trafficForm.clicks} onChange={e => setTrafficForm({...trafficForm, clicks: e.target.value})} className="w-full bg-[#fcfcfc] border border-black/10 px-4 py-3 text-xs font-bold focus:outline-none focus:ring-1 focus:ring-[#eab308]" placeholder="0" />
+                          <EditableNumberInput type="number" value={trafficForm.clicks} onChange={e => setTrafficForm({...trafficForm, clicks: e.target.value})} className="w-full bg-[#fcfcfc] border border-black/10 px-4 py-3 text-xs font-bold focus:outline-none focus:ring-1 focus:ring-[#eab308]" placeholder="0" />
                        </div>
                        
                        <div className="space-y-1">
                           <label className="text-[9px] font-black uppercase text-gray-400 tracking-wider">Vendas Convertidas</label>
-                          <input type="number" value={trafficForm.conversions} onChange={e => setTrafficForm({...trafficForm, conversions: e.target.value})} className="w-full bg-[#fcfcfc] border border-black/10 px-4 py-3 text-xs font-bold focus:outline-none focus:ring-1 focus:ring-[#eab308]" placeholder="0" />
+                          <EditableNumberInput type="number" value={trafficForm.conversions} onChange={e => setTrafficForm({...trafficForm, conversions: e.target.value})} className="w-full bg-[#fcfcfc] border border-black/10 px-4 py-3 text-xs font-bold focus:outline-none focus:ring-1 focus:ring-[#eab308]" placeholder="0" />
                        </div>
                      </div>
 

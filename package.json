@@ -9,7 +9,6 @@
     "start": "NODE_ENV=production node build-server/server.cjs",
     "clean": "rm -rf dist build-server",
     "lint": "tsc --noEmit",
-    "test:pos": "NODE_ENV=test node --import tsx scripts/test_pos.ts",
     "test:all": "node --import tsx scripts/run_regressions.ts",
     "test:receivable-whatsapp": "node --import tsx scripts/test_receivable_whatsapp.ts",
     "test:shipping-threshold": "node --import tsx scripts/test_shipping_threshold.ts",

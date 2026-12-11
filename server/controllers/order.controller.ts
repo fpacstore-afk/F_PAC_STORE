@@ -70,7 +70,7 @@ export async function cancelOrderController(req: Request, res: Response) {
 
     const orderData = orderSnap.data()!;
     if (['reserved', 'charging'].includes(orderData?.posState)) {
-      return res.status(409).json({ error: 'Confirme ou cancele esta venda no PDV.' });
+      return res.status(409).json({ error: 'Venda legada pendente de conciliação. Confira pagamento e reserva antes de alterar.' });
     }
 
 

@@ -1,3 +1,4 @@
+import { EditableNumberInput } from '../../EditableNumberInput';
 import { STOCK_FAMILIES, stockFamily, stockFamilyDefinition } from '../../../../shared/stockFamilies';
 import { garmentFamily } from '../../../../shared/garmentModels';
 import { resolveGarmentBase, stockSlug } from '../../../../shared/sharedGarmentStock';
@@ -1233,7 +1234,7 @@ export const ProductManagementDrawer: React.FC<ProductManagementDrawerProps> = (
                     <label className="block text-[10px] font-black uppercase tracking-wider text-gray-400 mb-1">
                       Ordem de Exibição no Catálogo
                     </label>
-                    <input 
+                    <EditableNumberInput
                       type="number"
                       value={formData.displayOrder === undefined || formData.displayOrder === null ? '' : formData.displayOrder}
                       onChange={(e) => {
@@ -1352,7 +1353,7 @@ export const ProductManagementDrawer: React.FC<ProductManagementDrawerProps> = (
                     <label className="block text-[10px] font-black uppercase tracking-wider text-gray-400 mb-1">
                       Preço Normal (De: R$) *
                     </label>
-                    <input 
+                    <EditableNumberInput
                       type="number"
                       step="0.01"
                       required
@@ -1369,7 +1370,7 @@ export const ProductManagementDrawer: React.FC<ProductManagementDrawerProps> = (
                     <label className="block text-[10px] font-black uppercase tracking-wider text-gray-400 mb-1">
                       Preço Promocional (Por: R$)
                     </label>
-                    <input 
+                    <EditableNumberInput
                       type="number"
                       step="0.01"
                       placeholder="Deixe vazio se sem promoção"
@@ -1386,7 +1387,7 @@ export const ProductManagementDrawer: React.FC<ProductManagementDrawerProps> = (
                     <label className="block text-[10px] font-black uppercase tracking-wider text-gray-400 mb-1">
                       Preço de Custo (R$ - Uso Interno)
                     </label>
-                    <input 
+                    <EditableNumberInput
                       type="number"
                       step="0.01"
                       readOnly={!!automaticCostProfile}
@@ -1781,7 +1782,7 @@ export const ProductManagementDrawer: React.FC<ProductManagementDrawerProps> = (
                                           -
                                         </button>
 
-                                        <input
+                                        <EditableNumberInput
                                           type="number"
                                           min="0"
                                           value={stockVal}
@@ -1933,7 +1934,7 @@ export const ProductManagementDrawer: React.FC<ProductManagementDrawerProps> = (
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-black/40 p-5 rounded-2xl border border-white/10">
                   <div>
                     <label className="block text-[10px] font-black uppercase text-gray-400 mb-1">Peso (kg)</label>
-                    <input 
+                    <EditableNumberInput
                       type="number"
                       step="0.01"
                       value={formData.weight === undefined || formData.weight === null ? '' : formData.weight}
@@ -1947,7 +1948,7 @@ export const ProductManagementDrawer: React.FC<ProductManagementDrawerProps> = (
 
                   <div>
                     <label className="block text-[10px] font-black uppercase text-gray-400 mb-1">Largura (cm)</label>
-                    <input 
+                    <EditableNumberInput
                       type="number"
                       value={formData.width === undefined || formData.width === null ? '' : formData.width}
                       onChange={(e) => {
@@ -1960,7 +1961,7 @@ export const ProductManagementDrawer: React.FC<ProductManagementDrawerProps> = (
 
                   <div>
                     <label className="block text-[10px] font-black uppercase text-gray-400 mb-1">Altura (cm)</label>
-                    <input 
+                    <EditableNumberInput
                       type="number"
                       value={formData.height === undefined || formData.height === null ? '' : formData.height}
                       onChange={(e) => {
@@ -1973,7 +1974,7 @@ export const ProductManagementDrawer: React.FC<ProductManagementDrawerProps> = (
 
                   <div>
                     <label className="block text-[10px] font-black uppercase text-gray-400 mb-1">Comprimento (cm)</label>
-                    <input 
+                    <EditableNumberInput
                       type="number"
                       value={formData.length === undefined || formData.length === null ? '' : formData.length}
                       onChange={(e) => {
@@ -2002,7 +2003,7 @@ export const ProductManagementDrawer: React.FC<ProductManagementDrawerProps> = (
                     <label className="block text-[10px] font-black uppercase text-gray-400 mb-1">
                       Estoque Mínimo para Alerta
                     </label>
-                    <input 
+                    <EditableNumberInput
                       type="number"
                       value={formData.minStock === undefined || formData.minStock === null ? '' : formData.minStock}
                       onChange={(e) => {

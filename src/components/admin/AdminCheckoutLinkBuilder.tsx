@@ -1,3 +1,4 @@
+import { EditableNumberInput } from '../EditableNumberInput';
 import { useEffect, useState } from 'react';
 import { authenticatedFetch, getPublicApiUrl } from '../../lib/api';
 import { ManualProductPicker } from './ManualProductPicker';
@@ -34,7 +35,7 @@ export function AdminCheckoutLinkBuilder() {
     <div className="mt-3 grid gap-3 sm:grid-cols-3">
       <label className="text-sm font-bold">Cor<select value={color} onChange={e => setColor(e.target.value)} className="mt-1 min-h-11 w-full border p-2"><option value="">Escolha</option>{colors.map((value: string) => <option key={value} value={value}>{value}</option>)}</select></label>
       <label className="text-sm font-bold">Tamanho<select value={size} onChange={e => setSize(e.target.value)} className="mt-1 min-h-11 w-full border p-2"><option value="">Escolha</option>{sizes.map((value: string) => <option key={value} value={value}>{value}</option>)}</select></label>
-      <label className="text-sm font-bold">Quantidade<input type="number" min="1" max="30" value={quantity} onChange={e => setQuantity(Number(e.target.value))} className="mt-1 min-h-11 w-full border p-2" /></label>
+      <label className="text-sm font-bold">Quantidade<EditableNumberInput type="number" min="1" max="30" value={quantity} onChange={e => setQuantity(Number(e.target.value))} className="mt-1 min-h-11 w-full border p-2" /></label>
     </div>
     <div className="mt-3 grid gap-3 sm:grid-cols-3">{(['name', 'email', 'phone'] as const).map(field => <label key={field} className="text-sm font-bold">{field === 'name' ? 'Nome' : field === 'email' ? 'E-mail' : 'WhatsApp'}<input type={field === 'email' ? 'email' : 'text'} value={customer[field]} onChange={e => setCustomer({ ...customer, [field]: e.target.value })} className="mt-1 min-h-11 w-full border p-2" /></label>)}</div>
     <button type="button" disabled={saving} onClick={() => void create()} className="mt-4 min-h-11 rounded bg-black px-5 font-bold text-[#eab308] disabled:opacity-50">{saving ? 'Conferindo…' : 'Gerar link'}</button>

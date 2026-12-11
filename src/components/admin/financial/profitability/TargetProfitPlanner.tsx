@@ -1,3 +1,4 @@
+import { EditableNumberInput } from '../../../EditableNumberInput';
 import React, { useState, useMemo } from 'react';
 import { 
   Award, 
@@ -114,7 +115,7 @@ export const TargetProfitPlanner: React.FC<TargetProfitPlannerProps> = ({
             </label>
             <div className="relative">
               <span className="absolute left-3 top-2.5 text-xs font-mono text-gray-400">R$</span>
-              <input
+              <EditableNumberInput
                 type="number"
                 step="500"
                 min="0"
@@ -132,7 +133,7 @@ export const TargetProfitPlanner: React.FC<TargetProfitPlannerProps> = ({
             </label>
             <div className="relative">
               <span className="absolute left-3 top-2.5 text-xs font-mono text-gray-400">R$</span>
-              <input
+              <EditableNumberInput
                 type="number"
                 step="100"
                 min="0"
@@ -149,7 +150,7 @@ export const TargetProfitPlanner: React.FC<TargetProfitPlannerProps> = ({
               Margem de Contribuição Média (%)
             </label>
             <div className="relative">
-              <input
+              <EditableNumberInput
                 type="number"
                 step="1"
                 min="1"
@@ -168,7 +169,7 @@ export const TargetProfitPlanner: React.FC<TargetProfitPlannerProps> = ({
             </label>
             <div className="relative">
               <span className="absolute left-3 top-2.5 text-xs font-mono text-gray-400">R$</span>
-              <input
+              <EditableNumberInput
                 type="number"
                 step="1"
                 min="1"

@@ -1,3 +1,4 @@
+import { EditableNumberInput } from '../../../EditableNumberInput';
 import React, { useState, useMemo } from 'react';
 import { 
   Target, 
@@ -120,7 +121,7 @@ export const BreakEvenView: React.FC<BreakEvenViewProps> = ({
               <label className="text-[9px] font-black uppercase text-gray-700 tracking-wider block">
                 Despesas Fixas do Período (R$)
               </label>
-              <input
+              <EditableNumberInput
                 type="number"
                 step="50"
                 min="0"
@@ -133,7 +134,7 @@ export const BreakEvenView: React.FC<BreakEvenViewProps> = ({
               <label className="text-[9px] font-black uppercase text-gray-700 tracking-wider block">
                 Margem Contribuição Média (%)
               </label>
-              <input
+              <EditableNumberInput
                 type="number"
                 step="1"
                 min="1"
@@ -147,7 +148,7 @@ export const BreakEvenView: React.FC<BreakEvenViewProps> = ({
               <label className="text-[9px] font-black uppercase text-gray-700 tracking-wider block">
                 Preço / Ticket Médio Unitário (R$)
               </label>
-              <input
+              <EditableNumberInput
                 type="number"
                 step="1"
                 min="1"

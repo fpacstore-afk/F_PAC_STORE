@@ -49,7 +49,6 @@ export async function authenticateAdmin(req: AuthenticatedRequest, res: Response
   res.vary('x-sync-secret');
   try {
     const authHeader = req.headers.authorization;
-    const isPosRoute = /^\/api\/admin\/pdv(?:[/?]|$)/.test(req.originalUrl || req.url || '');
     const adminApiKey = (req.headers['x-admin-api-key'] || req.headers['x-api-key']) as string;
     const syncSecret = req.headers['x-sync-secret'] as string;
     
@@ -57,7 +56,7 @@ export async function authenticateAdmin(req: AuthenticatedRequest, res: Response
     const expectedSyncSecret = process.env.SHEETS_SYNC_SECRET;
 
     // 1a. Autenticação estrita por x-admin-api-key para chamadas de sistema/automação interna
-    if (!isPosRoute && matchesSecret(adminApiKey, expectedAdminKey)) {
+    if (matchesSecret(adminApiKey, expectedAdminKey)) {
       req.user = {
         uid: 'system-admin-key',
         email: 'system-admin@fpacstore.com.br',

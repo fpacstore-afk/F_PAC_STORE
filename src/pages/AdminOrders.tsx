@@ -1,3 +1,4 @@
+import { EditableNumberInput } from '../components/EditableNumberInput';
 import { ownBrandSaleItems } from '../../shared/ownBrandPerformance';
 import { FinancialPeriodPicker } from '../components/admin/FinancialPeriodPicker';
 import { dashboardPeriodRange, dateMatchesRange } from '../../shared/financialDashboard';
@@ -9,7 +10,7 @@ import { assertManualOrderStock, manualVariantBalance } from '../../shared/manua
 import { garmentFamily, garmentTitle } from '../../shared/garmentModels';
 import { collection, deleteDoc, doc, getDoc, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { AnimatePresence, motion } from 'framer-motion';
-import { BadgePercent, BarChart3, BellRing, Boxes, CheckCircle, ChevronDown, ChevronUp, ClipboardCheck, ClipboardList, Eye, EyeOff, Factory, FileSpreadsheet, Gift, Images, Layers, LayoutDashboard, Loader2, Mail, MessageCircle, Package, Plus, Radio, RefreshCw, ScanLine, Search, Shirt, Sparkles, Trash2, Truck, Users, WalletCards, Warehouse, XCircle } from 'lucide-react';
+import { BadgePercent, BarChart3, BellRing, Boxes, CheckCircle, ChevronDown, ChevronUp, ClipboardCheck, ClipboardList, Eye, EyeOff, Factory, FileSpreadsheet, Gift, Images, Layers, LayoutDashboard, Loader2, Mail, MessageCircle, Package, Plus, Radio, RefreshCw, Search, Shirt, Sparkles, Trash2, Truck, Users, WalletCards, Warehouse, XCircle } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import toast from 'react-hot-toast';
@@ -102,7 +103,6 @@ const AdminIntelligenceCRM = lazyWithRetry(() => import('../components/AdminInte
 const AdminFinancial = lazyWithRetry(() => import('../components/AdminFinancial').then(m => ({ default: m.AdminFinancial })));
 const AdminPromotions = lazyWithRetry(() => import('../components/AdminPromotions').then(m => ({ default: m.AdminPromotions })));
 const AdminPostPurchase = lazyWithRetry(() => import('../components/AdminPostPurchase'));
-const AdminPos = lazyWithRetry(() => import('../components/admin/pos/AdminPos'));
 const AdminStockCenter = lazyWithRetry(() => import('../components/AdminStockCenter').then(m => ({ default: m.AdminStockCenter })));
 const InventoryAuditCenter = lazyWithRetry(() => import('../components/InventoryAuditCenter').then(m => ({ default: m.InventoryAuditCenter })));
 const AdminStampsManager = lazyWithRetry(() => import('../components/admin/AdminStampsManager').then(m => ({ default: m.AdminStampsManager })));
@@ -116,19 +116,16 @@ const ProductionNotificationsAdmin = lazyWithRetry(() => import('../components/P
 const AdminProductionCenter = lazyWithRetry(() => import('../components/admin/production/AdminProductionCenter').then(m => ({ default: m.AdminProductionCenter })));
 const AdminShippingCenter = lazyWithRetry(() => import('../components/admin/shipping/AdminShippingCenter').then(m => ({ default: m.AdminShippingCenter })));
 const ManagementDashboard = lazyWithRetry(() => import('../components/management/ManagementDashboard'));
-const PricingWorkbench = lazyWithRetry(() => import('../components/admin/PricingWorkbench'));
 const PriceTableCenter = lazyWithRetry(() => import('../components/admin/PriceTableCenter'));
 const VirtualRackPrototype = lazyWithRetry(() => import('../components/admin/VirtualRackPrototype'));
 
 
 type ManagementTab =
-  | 'pricing'
   | 'price_table'
   | 'dashboard'
   | 'catalog'
   | 'virtual_rack'
   | 'orders'
-  | 'pdv'
   | 'production'
   | 'shipping'
   | 'receivables'
@@ -147,12 +144,10 @@ type ManagementTab =
 
 const MANAGEMENT_TABS: Array<{ id: ManagementTab; label: string; icon: React.ElementType }> = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'pricing', label: 'Preços & orçamentos', icon: FileSpreadsheet },
-  { id: 'price_table', label: 'Tabela de preços', icon: BadgePercent },
+  { id: 'price_table', label: 'Preços e orçamentos', icon: BadgePercent },
   { id: 'catalog', label: 'Catálogo', icon: Boxes },
   { id: 'virtual_rack', label: 'Arara virtual · teste', icon: Shirt },
   { id: 'orders', label: 'Pedidos', icon: ClipboardList },
-  { id: 'pdv', label: 'PDV', icon: ScanLine },
   { id: 'production', label: 'Produção', icon: Factory },
   { id: 'shipping', label: 'Expedição', icon: Truck },
   { id: 'stock_center', label: 'Estoque', icon: Warehouse },
@@ -170,6 +165,7 @@ const MANAGEMENT_TABS: Array<{ id: ManagementTab; label: string; icon: React.Ele
 ];
 
 const normalizeManagementTab = (value: string | null): ManagementTab | null => {
+  if (value === 'pricing') return 'price_table';
   if (value === 'stamps') return 'catalog';
   if (value === 'analytics' || value === 'automations') return 'intelligence';
   return MANAGEMENT_TABS.some(tab => tab.id === value) || value === 'receivables'
@@ -2253,11 +2249,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
               </span>
             )}
             <FinancialPrivacyToggle onToggle={() => setToggledOrderValueIds(new Set())} />
-            {defaultTab === 'pdv' ? (
-              <Link to="/gestao" className="border border-white/10 px-3 py-2 text-white/60 hover:text-[#eab308]">Gestão completa</Link>
-            ) : (
-              <Link to="/" className="border border-white/10 px-3 py-2 text-white/60 hover:text-[#eab308] hover:border-[#eab308]/40 transition-colors">Ver loja</Link>
-            )}
+            <Link to="/" className="border border-white/10 px-3 py-2 text-white/60 hover:text-[#eab308] hover:border-[#eab308]/40 transition-colors">Ver loja</Link>
           </div>
         </div>
       </header>
@@ -2293,13 +2285,6 @@ Total: R$ ${totalSum.toFixed(2)}`;
       ) : activeTab === 'catalog' ? (
         <React.Suspense fallback={<div className="p-12 text-center text-sm font-bold uppercase tracking-widest text-black/50 animate-pulse">Carregando Catálogo...</div>}>
           <AdminStampsManager />
-        </React.Suspense>
-      ) : activeTab === 'pdv' ? (
-        <React.Suspense fallback={<div className="p-12 text-center">Carregando PDV…</div>}>
-          {defaultTab !== 'pdv' && <div className="mx-auto mb-3 flex max-w-7xl justify-end">
-            <Link to="/gestao/pdv" className="border border-black/15 bg-white px-4 py-2 text-sm font-bold hover:border-black">Abrir PDV móvel</Link>
-          </div>}
-          <AdminPos key={user?.uid} operatorId={user?.uid} onNewOrder={() => { selectManagementTab('orders'); setIsManualModalOpen(true); }} />
         </React.Suspense>
       ) : activeTab === 'orders' ? (
         <div className="space-y-4">
@@ -3667,8 +3652,6 @@ Total: R$ ${totalSum.toFixed(2)}`;
         <React.Suspense fallback={<div className="p-12 text-center text-sm font-bold uppercase tracking-widest text-black/50 animate-pulse">Carregando Central Financeira...</div>}>
           <AdminFinancial initialSubTab="receivables" />
         </React.Suspense>
-      ) : activeTab === 'pricing' ? (
-        <PricingWorkbench />
       ) : activeTab === 'price_table' ? (
         <React.Suspense fallback={<div role="status" className="p-12 text-center">Carregando tabela de preços...</div>}><PriceTableCenter /></React.Suspense>
       ) : activeTab === 'virtual_rack' ? (
@@ -4455,7 +4438,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
                           <div className={`grid grid-cols-1 ${manualOrderKind === 'gift' ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-3 items-end`}>
                             {manualOrderKind === 'sale' && <div className="flex flex-col gap-1">
                               <label className="text-[8px] font-black uppercase text-gray-400">Preço unitário (R$)</label>
-                              <input 
+                              <EditableNumberInput
                                 type="number" 
                                 value={itemPrice}
                                 onChange={e => setItemPrice(e.target.value === '' ? '' : Number(e.target.value))}
@@ -4465,7 +4448,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
 
                             <div className="flex flex-col gap-1">
                               <label className="text-[8px] font-black uppercase text-gray-400">Quantidade</label>
-                              <input 
+                              <EditableNumberInput
                                 type="number" 
                                 min={1}
                                 value={itemQty}
@@ -4601,7 +4584,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-black/10 pt-3">
                       <div className="flex flex-col gap-1">
                         <label className="text-[9px] font-black uppercase text-gray-400">Desconto R$</label>
-                        <input 
+                        <EditableNumberInput
                           type="number" 
                           min={0}
                           value={manualOrderDiscount}
@@ -4611,7 +4594,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
                       </div>
                       <div className="flex flex-col gap-1">
                         <label className="text-[9px] font-black uppercase text-gray-400">Frete R$</label>
-                        <input 
+                        <EditableNumberInput
                           type="number" 
                           min={0}
                           value={manualOrderShipping}
@@ -4725,7 +4708,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
                     </label>
                     <div className="flex flex-col gap-1">
                       <label className="text-[8px] font-black uppercase text-gray-500">Valor já pago (R$)</label>
-                      <input
+                      <EditableNumberInput
                         type="number"
                         min={0}
                         step="0.01"
@@ -4737,7 +4720,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
                     </div>
                     <div className="flex flex-col gap-1">
                       <label className="text-[8px] font-black uppercase text-gray-500">Quantidade de parcelas</label>
-                      <input
+                      <EditableNumberInput
                         type="number"
                         min={1}
                         max={60}

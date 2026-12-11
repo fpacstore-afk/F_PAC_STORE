@@ -1,3 +1,4 @@
+import { EditableNumberInput } from '../../../EditableNumberInput';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   DollarSign,
@@ -1056,7 +1057,7 @@ export const CommercialBudgetView: React.FC<CommercialBudgetViewProps> = ({
                 <label className="block text-[10px] font-black uppercase tracking-wider text-gray-700 mb-1">
                   Meta de Receita Líquida (R$)
                 </label>
-                <input
+                <EditableNumberInput
                   type="number"
                   step="0.01"
                   value={newTargetRevenue}
@@ -1074,7 +1075,7 @@ export const CommercialBudgetView: React.FC<CommercialBudgetViewProps> = ({
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[9px] font-bold uppercase text-gray-600 mb-1">COGS (Custo Mercadorias)</label>
-                    <input
+                    <EditableNumberInput
                       type="number"
                       step="0.01"
                       value={newCogsBudget}
@@ -1084,7 +1085,7 @@ export const CommercialBudgetView: React.FC<CommercialBudgetViewProps> = ({
                   </div>
                   <div>
                     <label className="block text-[9px] font-bold uppercase text-gray-600 mb-1">Tráfego Pago & Marketing</label>
-                    <input
+                    <EditableNumberInput
                       type="number"
                       step="0.01"
                       value={newTrafficBudget}
@@ -1094,7 +1095,7 @@ export const CommercialBudgetView: React.FC<CommercialBudgetViewProps> = ({
                   </div>
                   <div>
                     <label className="block text-[9px] font-bold uppercase text-gray-600 mb-1">Despesas Fixas</label>
-                    <input
+                    <EditableNumberInput
                       type="number"
                       step="0.01"
                       value={newFixedBudget}
@@ -1104,7 +1105,7 @@ export const CommercialBudgetView: React.FC<CommercialBudgetViewProps> = ({
                   </div>
                   <div>
                     <label className="block text-[9px] font-bold uppercase text-gray-600 mb-1">Despesas Variáveis Administrativas</label>
-                    <input
+                    <EditableNumberInput
                       type="number"
                       step="0.01"
                       value={newVariableBudget}
@@ -1114,7 +1115,7 @@ export const CommercialBudgetView: React.FC<CommercialBudgetViewProps> = ({
                   </div>
                   <div>
                     <label className="block text-[9px] font-bold uppercase text-gray-600 mb-1">Subsídio de Frete</label>
-                    <input
+                    <EditableNumberInput
                       type="number"
                       step="0.01"
                       value={newShippingBudget}
@@ -1124,7 +1125,7 @@ export const CommercialBudgetView: React.FC<CommercialBudgetViewProps> = ({
                   </div>
                   <div>
                     <label className="block text-[9px] font-bold uppercase text-gray-600 mb-1">Taxas de Gateway</label>
-                    <input
+                    <EditableNumberInput
                       type="number"
                       step="0.01"
                       value={newGatewayBudget}
@@ -1207,7 +1208,7 @@ export const CommercialBudgetView: React.FC<CommercialBudgetViewProps> = ({
                     {['FORCE', 'MARK', 'PRIME', 'OTHER'].map(lineKey => (
                       <div key={lineKey} className="grid grid-cols-5 gap-1 items-center text-xs">
                         <span className="font-bold text-black">{lineKey}</span>
-                        <input
+                        <EditableNumberInput
                           type="number"
                           placeholder="Receita"
                           value={manualLinesInput[lineKey]?.revenue || ''}
@@ -1222,7 +1223,7 @@ export const CommercialBudgetView: React.FC<CommercialBudgetViewProps> = ({
                           }
                           className="bg-white border border-black/10 p-1 text-right font-mono text-[11px]"
                         />
-                        <input
+                        <EditableNumberInput
                           type="number"
                           placeholder="COGS"
                           value={manualLinesInput[lineKey]?.cogs || ''}
@@ -1237,7 +1238,7 @@ export const CommercialBudgetView: React.FC<CommercialBudgetViewProps> = ({
                           }
                           className="bg-white border border-black/10 p-1 text-right font-mono text-[11px]"
                         />
-                        <input
+                        <EditableNumberInput
                           type="number"
                           placeholder="Margem"
                           value={manualLinesInput[lineKey]?.cm || ''}
@@ -1252,7 +1253,7 @@ export const CommercialBudgetView: React.FC<CommercialBudgetViewProps> = ({
                           }
                           className="bg-white border border-black/10 p-1 text-right font-mono text-[11px]"
                         />
-                        <input
+                        <EditableNumberInput
                           type="number"
                           placeholder="Unidades"
                           value={manualLinesInput[lineKey]?.units || ''}
@@ -1281,7 +1282,7 @@ export const CommercialBudgetView: React.FC<CommercialBudgetViewProps> = ({
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[9px] font-bold uppercase text-gray-600 mb-1">Máximo Tráfego % da Receita</label>
-                    <input
+                    <EditableNumberInput
                       type="number"
                       step="1"
                       value={maxTrafficPercent}
@@ -1291,7 +1292,7 @@ export const CommercialBudgetView: React.FC<CommercialBudgetViewProps> = ({
                   </div>
                   <div>
                     <label className="block text-[9px] font-bold uppercase text-gray-600 mb-1">Mínimo Margem Contribuição %</label>
-                    <input
+                    <EditableNumberInput
                       type="number"
                       step="1"
                       value={minMarginPercent}

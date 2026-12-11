@@ -1,3 +1,4 @@
+import { EditableNumberInput } from './EditableNumberInput';
 import { loyaltyPaidValue, normalizeCustomerPhone, readCustomerAliases, readCustomerName, uniqueOrders } from '../../shared/customerPurchases';
 import React, { useMemo, useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
@@ -194,7 +195,7 @@ export default function AdminLoyaltyManager({ orders }: AdminLoyaltyManagerProps
         </div>
       </div>
 
-      <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">O ranking soma os pagamentos confirmados de pedidos do site, PDV e lançamentos manuais, incluindo personalizados e orçamentos convertidos. As compras são agrupadas por telefone, e-mail, conta, CPF ou CNPJ. Estornos reduzem o valor recebido. Brindes e pedidos cancelados ficam fora da contagem.</p>
+      <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">O ranking soma os pagamentos confirmados de pedidos do site e lançamentos manuais, incluindo personalizados e orçamentos convertidos. As compras são agrupadas por telefone, e-mail, conta, CPF ou CNPJ. Estornos reduzem o valor recebido. Brindes e pedidos cancelados ficam fora da contagem.</p>
       {unlinkedPurchases.length > 0 && (
         <details className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
           <summary className="cursor-pointer font-bold">{unlinkedPurchases.length} pedido(s) pago(s) aguardando identificação para o ranking</summary>
@@ -536,7 +537,7 @@ export default function AdminLoyaltyManager({ orders }: AdminLoyaltyManagerProps
 
                 <div>
                   <label className="text-[9px] font-black uppercase text-gray-600 block mb-1">Valor Mínimo Acumulado (R$):</label>
-                  <input 
+                  <EditableNumberInput
                     type="number"
                     value={t.minAmount}
                     onChange={(e) => {

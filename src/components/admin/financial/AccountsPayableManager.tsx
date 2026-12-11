@@ -1,3 +1,4 @@
+import { EditableNumberInput } from '../../EditableNumberInput';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   Plus, Search, Filter, AlertCircle, CheckCircle2, 
@@ -647,7 +648,7 @@ export function AccountsPayableManager({ onRefreshStats }: AccountsPayableManage
                   <label className="block text-xs font-semibold text-neutral-300 uppercase tracking-wider mb-1">
                     Valor Total (R$) *
                   </label>
-                  <input
+                  <EditableNumberInput
                     type="number"
                     step="0.01"
                     required
@@ -675,7 +676,7 @@ export function AccountsPayableManager({ onRefreshStats }: AccountsPayableManage
                 <label className="block text-xs font-semibold text-neutral-300 uppercase tracking-wider mb-1">
                   Quantidade de parcelas
                 </label>
-                <input
+                <EditableNumberInput
                   type="number"
                   min={1}
                   max={60}
@@ -811,7 +812,7 @@ export function AccountsPayableManager({ onRefreshStats }: AccountsPayableManage
                 <label className="block text-xs font-semibold text-neutral-300 uppercase tracking-wider mb-1">
                   Valor Pago (R$) *
                 </label>
-                <input
+                <EditableNumberInput
                   type="number"
                   step="0.01"
                   required

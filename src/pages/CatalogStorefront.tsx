@@ -1,3 +1,4 @@
+import { EditableNumberInput } from '../components/EditableNumberInput';
 import { PRODUCT_CARD_SIZES, StorefrontImage } from '../components/StorefrontImage';
 import { StorefrontPrice } from '../components/StorefrontPrice';
 import { matchesStorefrontSearch } from '../lib/storefrontSearch';
@@ -254,8 +255,8 @@ export default function CatalogStorefront() {
                 <option value="">Todos os tamanhos</option>
                 {sizeOptions.map(size => <option key={size} value={size}>{size}</option>)}
               </select>
-              <label className="flex min-h-11 items-center gap-2 rounded-xl border border-black/10 bg-white px-3 text-[9px] font-bold uppercase text-black/55"><span>Preço mín.</span><input aria-label="Preço mínimo" type="number" min="0" step="0.01" value={minPrice} onChange={e => setMinPrice(e.target.value)} className="w-full min-w-0 bg-transparent text-xs font-black text-black outline-none" /></label>
-              <label className="flex min-h-11 items-center gap-2 rounded-xl border border-black/10 bg-white px-3 text-[9px] font-bold uppercase text-black/55"><span>Preço máx.</span><input aria-label="Preço máximo" type="number" min="0" step="0.01" value={maxPrice} onChange={e => setMaxPrice(e.target.value)} className="w-full min-w-0 bg-transparent text-xs font-black text-black outline-none" /></label>
+              <label className="flex min-h-11 items-center gap-2 rounded-xl border border-black/10 bg-white px-3 text-[9px] font-bold uppercase text-black/55"><span>Preço mín.</span><EditableNumberInput aria-label="Preço mínimo" type="number" min="0" step="0.01" value={minPrice} onChange={e => setMinPrice(e.target.value)} className="w-full min-w-0 bg-transparent text-xs font-black text-black outline-none" /></label>
+              <label className="flex min-h-11 items-center gap-2 rounded-xl border border-black/10 bg-white px-3 text-[9px] font-bold uppercase text-black/55"><span>Preço máx.</span><EditableNumberInput aria-label="Preço máximo" type="number" min="0" step="0.01" value={maxPrice} onChange={e => setMaxPrice(e.target.value)} className="w-full min-w-0 bg-transparent text-xs font-black text-black outline-none" /></label>
               <label className="col-span-2 md:col-span-1 flex min-h-11 items-center justify-center gap-2 rounded-xl border border-black/10 px-3 text-[9px] font-black uppercase tracking-wide cursor-pointer select-none">
                 <input type="checkbox" checked={hideOutOfStock} onChange={e => setHideOutOfStock(e.target.checked)} className="accent-black" /> Ocultar esgotados
               </label>

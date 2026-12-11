@@ -1,3 +1,4 @@
+import { EditableNumberInput } from '../../EditableNumberInput';
 import { useEffect, useState } from 'react';
 import { financialDateKey } from '../../../../shared/cashFlow';
 import { receiptPeriodRange } from '../../../../shared/financialReceipts';
@@ -105,7 +106,7 @@ export function MonthlyCloseout() {
       {preview.saved && <p className="text-sm">Última versão salva: <strong>{preview.saved.revision}</strong>. Diferença atual no saldo registrado: <strong>{formatMoney(position.closing - preview.saved.position.closing)}</strong>.</p>}
       <form className="space-y-3" onSubmit={save}>
         <div className="grid gap-3 sm:grid-cols-3">{fields.map(([key, label]) => <label key={key} className="grid gap-1 text-xs font-bold">{label}
-          <input required type="number" step="0.01" min={key === 'bankAndCashBalance' ? undefined : '0'} inputMode="decimal" value={balances[key]}
+          <EditableNumberInput required type="number" step="0.01" min={key === 'bankAndCashBalance' ? undefined : '0'} inputMode="decimal" value={balances[key]}
             onChange={event => setBalances(current => ({ ...current, [key]: event.target.value }))} className={field} />
         </label>)}</div>
         <label className="grid gap-1 text-xs font-bold">Observação{preview.saved || !position.inventory ? ' obrigatória' : ''}
