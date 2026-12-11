@@ -1,3 +1,4 @@
+import { EditableNumberInput } from '../EditableNumberInput';
 import { garmentProfile, garmentTitle } from '../../../shared/garmentModels';
 import React, { useEffect, useState } from 'react';
 import { Link2, Plus, Trash2, Upload } from 'lucide-react';
@@ -271,7 +272,7 @@ export function ManualCustomProductForm({ stamps, disabled = false, isGift, onAd
             <ManualChoiceWithOther key={`${draftVersion}-color`} label="Cor da peça (opcional)" value={garmentColor} onChange={setGarmentColor} options={COLOR_OPTIONS} />
             {!isGift && <label className="flex flex-col gap-1 text-[9px] font-black uppercase text-gray-500">
               Preço por peça (R$) *
-              <input type="number" min="0" step="0.01" value={unitPrice} onChange={(event) => setUnitPrice(event.target.value)} placeholder="0,00" className="border border-black/15 bg-white px-3 py-2.5 text-xs font-bold font-mono text-black" />
+              <EditableNumberInput type="number" min="0" step="0.01" value={unitPrice} onChange={(event) => setUnitPrice(event.target.value)} placeholder="0,00" className="border border-black/15 bg-white px-3 py-2.5 text-xs font-bold font-mono text-black" />
             </label>}
           </div>
           <label className="flex flex-col gap-1 text-[9px] font-black uppercase text-gray-500">
@@ -287,7 +288,7 @@ export function ManualCustomProductForm({ stamps, disabled = false, isGift, onAd
             {sizeRows.map((row) => (
               <div key={row.id} className="grid grid-cols-[minmax(0,1fr)_70px_38px] gap-2 sm:grid-cols-[minmax(0,1fr)_110px_38px]">
                 <ManualChoiceWithOther label="Tamanho da peça" value={row.size} onChange={(value) => updateSize(row.id, 'size', value)} options={SIZE_OPTIONS} required />
-                <input aria-label={`Quantidade do tamanho ${row.size || 'novo'}`} type="number" min="1" value={row.quantity} onChange={(event) => updateSize(row.id, 'quantity', event.target.value)} className="min-h-10 border border-black/15 px-3 text-center text-xs font-bold" />
+                <EditableNumberInput aria-label={`Quantidade do tamanho ${row.size || 'novo'}`} type="number" min="1" value={row.quantity} onChange={(event) => updateSize(row.id, 'quantity', event.target.value)} className="min-h-10 border border-black/15 px-3 text-center text-xs font-bold" />
                 <button type="button" aria-label="Remover tamanho" disabled={sizeRows.length === 1} onClick={() => setSizeRows((current) => current.filter((item) => item.id !== row.id))} className="grid min-h-10 place-items-center border border-black/10 text-red-600 disabled:opacity-30"><Trash2 size={14} /></button>
               </div>
             ))}
@@ -348,7 +349,7 @@ export function ManualCustomProductForm({ stamps, disabled = false, isGift, onAd
                       </select>
                     </label>
                     <label className="flex flex-col gap-1 text-sm font-bold">Quantidade desta estampa por peça
-                       <input type="number" min="1" max="20" value={art.quantityPerPiece || '1'} onChange={event => updateArtwork(art.id, 'quantityPerPiece', event.target.value)} className="min-h-10 border border-black/15 bg-white px-3" />
+                       <EditableNumberInput type="number" min="1" max="20" value={art.quantityPerPiece || '1'} onChange={event => updateArtwork(art.id, 'quantityPerPiece', event.target.value)} className="min-h-10 border border-black/15 bg-white px-3" />
                      </label>
                      <ManualChoiceWithOther label="Local da estampa (opcional)" value={art.location} onChange={(value) => updateArtwork(art.id, 'location', value)} options={LOCATION_OPTIONS} />
                     {selectedStamp && availableSizes.length > 0 ? (
@@ -386,7 +387,7 @@ export function ManualCustomProductForm({ stamps, disabled = false, isGift, onAd
             </fieldset>
             <details><summary className="min-h-10 cursor-pointer py-2 font-bold">Ajustar o custo total manualmente</summary><div className="space-y-2">
               <label className="flex min-h-10 items-center gap-2"><input type="checkbox" checked={manualCostMode} onChange={e => setManualCostMode(e.target.checked)} />Usar um custo total por peça no lugar do cálculo</label>
-              {manualCostMode && <><label className="flex flex-col gap-1">Custo total por peça (R$)<input aria-label="Custo total por peça (R$)" type="number" min="0" step="0.01" value={unitCost} onChange={e => { setUnitCost(e.target.value); setManualCostConfirmed(false); }} className="min-h-11 border border-black/15 bg-white px-2" /></label><label className="flex flex-col gap-1">Motivo do ajuste<input aria-label="Motivo do ajuste" value={manualCostReason} maxLength={500} onChange={e => setManualCostReason(e.target.value)} className="min-h-11 border border-black/15 bg-white px-2" /></label><label className="flex min-h-10 items-center gap-2"><input type="checkbox" checked={manualCostConfirmed} onChange={e => setManualCostConfirmed(e.target.checked)} />Conferi o custo total e incluí todos os insumos.</label></>}
+              {manualCostMode && <><label className="flex flex-col gap-1">Custo total por peça (R$)<EditableNumberInput aria-label="Custo total por peça (R$)" type="number" min="0" step="0.01" value={unitCost} onChange={e => { setUnitCost(e.target.value); setManualCostConfirmed(false); }} className="min-h-11 border border-black/15 bg-white px-2" /></label><label className="flex flex-col gap-1">Motivo do ajuste<input aria-label="Motivo do ajuste" value={manualCostReason} maxLength={500} onChange={e => setManualCostReason(e.target.value)} className="min-h-11 border border-black/15 bg-white px-2" /></label><label className="flex min-h-10 items-center gap-2"><input type="checkbox" checked={manualCostConfirmed} onChange={e => setManualCostConfirmed(e.target.checked)} />Conferi o custo total e incluí todos os insumos.</label></>}
             </div></details>
             <OrderCostSummary items={costPreview} formatAmount={formatAmount} showSources={showAmounts} />
             <p className="text-gray-500">Prévia deste produto. O resumo do pedido recalcula DTF e insumos compartilhados entre todos os itens.</p>

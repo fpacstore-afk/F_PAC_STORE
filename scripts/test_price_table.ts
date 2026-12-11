@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { emptyCatalog, type Catalog } from '../shared/pricingWorkbench';
-import { emptyPriceTable, newPriceProfile, priceTableRows, proportionalDtf, shiftedPriceTiers, validatePriceTable } from '../shared/priceTable';
+import { emptyPriceTable, newPriceProfile, priceTableRows, proportionalDtf, shiftedPriceTiers, updateLegacyPriceTiers, validatePriceTable } from '../shared/priceTable';
 
 const catalog: Catalog = { ...emptyCatalog(), entries: [
   { id: 'tiggas', kind: 'product', name: 'Oversized Suedine', supplier: 'Tiggas', status: 'Confirmado', active: true, source: { kind: 'app' } },
@@ -13,13 +13,15 @@ table.profiles.push(profile); validatePriceTable(table);
 const calculate = (p = profile, c = catalog, art = [] as {id:string;width:number|null;height:number|null;perPiece:number}[], freight: number|null = 0) => priceTableRows(p,c,table.tiers,art,table.fulfillment,freight);
 const rows = calculate();
 const lowerMargin = shiftedPriceTiers(table.tiers, -.1);
-assert.deepEqual(lowerMargin.map(tier => tier.margin), [.4,.35,.3,.25,.2]);
+assert.deepEqual(lowerMargin.map(tier => tier.margin), [.27,.22,.17,.12,.07]);
 assert.ok(priceTableRows(profile,catalog,lowerMargin,[],table.fulfillment)[0].unitPrice! < rows[0].unitPrice!);
 assert.ok(priceTableRows(profile,catalog,lowerMargin,[],table.fulfillment).every((row, i, all) => !i || row.unitPrice! <= all[i-1].unitPrice!));
-assert.equal(table.tiers[0].margin,.5,'The quote adjustment must not change saved margins');
+assert.equal(table.tiers[0].margin,.37,'The quote adjustment must not change saved margins');
+assert.deepEqual(updateLegacyPriceTiers([{from:1,margin:.5},{from:3,margin:.45},{from:6,margin:.4},{from:11,margin:.35},{from:21,margin:.3}]), table.tiers);
+assert.equal(updateLegacyPriceTiers(table.tiers),table.tiers,'An already updated pyramid must not migrate twice');
 assert.equal(rows.length, 50);
 assert.equal(rows[0].unitCost, 50.2);
-assert.equal(rows[0].unitPrice, 111.56);
+assert.equal(rows[0].unitPrice, 86.56);
 assert.equal(rows[2].unitCost, 38.2);
 assert.equal(rows[3].unitCost, 37.45); // A fourth piece requires a second bag.
 assert.ok(Math.abs(rows[9].unitCost! - 32.9) < 1e-9);
@@ -32,7 +34,7 @@ assert.ok(printed[0].unitPrice! > rows[0].unitPrice!);
 assert.equal(calculate(profile,catalog,[{ id: 'front', width: null, height: 10, perPiece: 1 }])[0].unitPrice, null);
 assert.equal(calculate({ ...profile, labor: null })[0].unitPrice, null);
 assert.ok(Math.abs(calculate({ ...profile, purchaseCost: 30 })[9].unitCost! - 40) < 1e-9);
-assert.equal(calculate({ ...profile, paymentFee: .6 })[0].unitPrice, null);
+assert.equal(calculate({ ...profile, paymentFee: .7 })[0].unitPrice, null);
 assert.equal(calculate({ ...profile, taxRate: null })[0].unitPrice, null);
 const withFreight = calculate(profile,catalog,[],11.4);
 assert.ok(Math.abs(withFreight[0].total! - withFreight[0].productTotal! - 11.4) < 1e-9);

@@ -1,3 +1,4 @@
+import { EditableNumberInput } from '../../EditableNumberInput';
 import { useEffect, useState } from 'react';
 import { cn } from '../../../lib/utils';
 import { useFinancialPrivacy } from '../../../context/FinancialPrivacyContext';
@@ -50,7 +51,7 @@ export function ProductRow({ prod, onUpdate, onDelete }: ProductRowProps) {
          <span className="inline-block lg:hidden font-extrabold text-gray-400 text-[8px] uppercase tracking-widest mr-2">Preço de Venda</span>
          <div className="flex items-center gap-1 max-w-[110px] bg-gray-50/50 p-1.5 border border-black/5">
             <span className="text-[9px] font-black text-black/30">R$</span>
-            <input 
+            <EditableNumberInput
               type="number" 
               step="0.01" min="0" aria-label={`Preço de venda de ${prod.name}`} 
               value={showFinancialValues ? priceInput : ''}
@@ -78,7 +79,7 @@ export function ProductRow({ prod, onUpdate, onDelete }: ProductRowProps) {
          <span className="inline-block lg:hidden font-extrabold text-gray-400 text-[8px] uppercase tracking-widest mr-2">Custo Fabricação</span>
          <div className="flex items-center gap-1 max-w-[110px] bg-gray-50/50 p-1.5 border border-black/5">
             <span className="text-[9px] font-black text-black/30">R$</span>
-            <input 
+            <EditableNumberInput
               type="number" 
               step="0.01" min="0" aria-label={`Custo de fabricação de ${prod.name}`} 
               readOnly={hasAutomaticCost}

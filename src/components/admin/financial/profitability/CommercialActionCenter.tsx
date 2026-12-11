@@ -1,3 +1,4 @@
+import { EditableNumberInput } from '../../../EditableNumberInput';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   ShieldAlert,
@@ -823,7 +824,7 @@ export const CommercialActionCenter: React.FC<CommercialActionCenterProps> = ({
 
               <div>
                 <label className="block text-zinc-400 mb-1">Valor Alvo:</label>
-                <input
+                <EditableNumberInput
                   type="number"
                   value={goalTargetValue}
                   onChange={e => setGoalTargetValue(Number(e.target.value))}

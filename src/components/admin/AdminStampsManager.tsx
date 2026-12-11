@@ -1,3 +1,4 @@
+import { EditableNumberInput } from '../EditableNumberInput';
 import React, { useState, useEffect, useMemo } from 'react';
 import { db, handleFirestoreError, OperationType } from '../../lib/firebase';
 import { 
@@ -692,14 +693,14 @@ export function AdminStampsManager() {
   );
 
   return (
-    <div className="space-y-4 text-black">
+    <div className="space-y-2 md:space-y-4 text-black">
       {/* HERO HEADER - ESTAMPAS STANDARD PATTERN */}
-      <div className="bg-black text-white px-4 md:px-8 py-4 md:py-6 border-b-2 border-[#eab308] relative overflow-hidden">
+      <div className="bg-black text-white px-3 md:px-8 py-3 md:py-6 border-b-2 border-[#eab308] relative overflow-hidden">
         <div className="absolute right-0 bottom-0 opacity-10 translate-x-12 translate-y-12 pointer-events-none">
           <Palette size={200} className="text-white" />
         </div>
 
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2 md:gap-4 relative z-10">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <span className="bg-[#eab308] text-black px-2 py-0.5 text-[8px] font-black uppercase tracking-widest font-mono">
@@ -710,10 +711,10 @@ export function AdminStampsManager() {
               </span>
             </div>
 
-            <h1 className="text-xl md:text-2xl font-black uppercase tracking-tight italic font-sans">
+            <h1 className="text-lg md:text-2xl font-black uppercase tracking-tight italic font-sans">
               GESTÃO DO <span className="text-[#eab308]">CATÁLOGO DE ESTAMPAS</span>
             </h1>
-            <p className="text-xs text-gray-400 font-mono tracking-wider">
+            <p className="hidden md:block text-xs text-gray-400 font-mono tracking-wider">
               Cadastre, publique e organize as artes exibidas na loja, no catálogo público e na personalização PRIME.
             </p>
           </div>
@@ -722,7 +723,7 @@ export function AdminStampsManager() {
             <button
               onClick={handleBatchMigrateCategories}
               disabled={migrating}
-              className="bg-black text-[#eab308] border border-[#eab308] hover:bg-[#eab308] hover:text-black font-black text-[9px] uppercase tracking-wider px-3 py-2 flex items-center gap-1.5 cursor-pointer transition-all disabled:opacity-50"
+              className="hidden md:flex bg-black text-[#eab308] border border-[#eab308] hover:bg-[#eab308] hover:text-black font-black text-[9px] uppercase tracking-wider px-3 py-2 items-center gap-1.5 cursor-pointer transition-all disabled:opacity-50"
               title="Migrar estampas antigas para as categorias oficiais ativas"
             >
               <Wand2 size={13} className={cn("text-[#eab308]", migrating && "animate-spin")} />
@@ -738,8 +739,8 @@ export function AdminStampsManager() {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-2 md:px-4 -translate-y-3 relative z-20">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="max-w-7xl mx-auto px-2 md:px-4 relative z-20">
+        <div className="grid grid-cols-4 gap-1 md:gap-3">
           {[
             { id: 'all' as const, label: 'Estampas totais', value: availabilityStats.total, icon: Layers },
             { id: 'published' as const, label: 'Disponíveis no site', value: availabilityStats.published, icon: Globe2 },
@@ -751,23 +752,28 @@ export function AdminStampsManager() {
               type="button"
               onClick={() => setSelectedAvailability(id)}
               className={cn(
-                'border p-4 text-left transition-all shadow-sm',
+                'border p-2 md:p-4 text-left transition-all shadow-sm',
                 selectedAvailability === id ? 'border-black bg-[#eab308] text-black' : 'border-black/10 bg-white hover:border-black/35',
               )}
             >
               <div className="flex items-center justify-between gap-3">
-                <span className="text-[9px] font-black uppercase tracking-wider">{label}</span>
-                <Icon size={16} aria-hidden="true" />
+                <span className="text-[8px] md:text-[9px] font-black uppercase leading-tight">{label}</span>
+                <Icon size={16} aria-hidden="true" className="hidden md:block" />
               </div>
-              <strong className="mt-3 block text-3xl font-black leading-none">{value}</strong>
+              <strong className="mt-1 md:mt-3 block text-xl md:text-3xl font-black leading-none">{value}</strong>
             </button>
           ))}
         </div>
       </div>
 
       {/* CATEGORIES STATS DASHBOARD - STANDARD PATTERN */}
-      <div className="max-w-7xl mx-auto px-2 md:px-4 relative z-20 mb-4">
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
+      <div className="max-w-7xl mx-auto px-2 md:px-4 relative z-20 mb-2 md:mb-4">
+        <details className="md:hidden"><summary className="cursor-pointer text-xs font-bold py-2">Resumo por categoria</summary>
+          <div className="grid grid-cols-3 gap-2">
+            {STAMP_CATEGORIES.map(cat => <button key={cat} type="button" onClick={() => setSelectedCategory(selectedCategory === cat ? 'Todos' : cat)} className="border bg-white p-2 text-left text-xs font-bold">{cat}: {categoryStats[cat] || 0}</button>)}
+          </div>
+        </details>
+        <div className="hidden md:grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
           {STAMP_CATEGORIES.map((cat) => {
             const count = categoryStats[cat] || 0;
             const isSelected = selectedCategory === cat;
@@ -911,7 +917,7 @@ export function AdminStampsManager() {
             </div>
             {viewMode === 'grid' ? (
         /* GRID VIEW */
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 md:gap-4">
           {filteredDesigns.map((design) => (
             <SortableStamp
               key={design.id}
@@ -938,9 +944,9 @@ export function AdminStampsManager() {
               </div>
 
               {/* Information */}
-              <div className="p-3 space-y-2">
+              <div className="p-2 md:p-3 space-y-1 md:space-y-2">
                 <div>
-                  <span className="text-[9px] text-[#eab308] font-mono uppercase tracking-widest block">
+                  <span className="text-[8px] md:text-[9px] text-[#eab308] font-mono uppercase tracking-wider block line-clamp-1">
                     {design.category} • {(design.compatibleProducts || []).join(', ')}
                   </span>
                   <h4 className="font-black text-xs uppercase text-white line-clamp-1 font-mono">
@@ -963,7 +969,7 @@ export function AdminStampsManager() {
               </div>
 
               {/* Actions Footer */}
-              <div className="p-2 bg-neutral-950 border-t border-neutral-800 flex items-center justify-between gap-1">
+              <div className="p-2 bg-neutral-950 border-t border-neutral-800 flex flex-wrap items-center justify-between gap-1">
                 <button
                   onClick={() => handleSendToPrime(design)}
                   className="bg-[#eab308]/10 hover:bg-[#eab308] text-[#eab308] hover:text-black transition-colors p-1.5 text-[9px] font-black uppercase flex items-center gap-1 cursor-pointer border border-[#eab308]/30"
@@ -972,7 +978,7 @@ export function AdminStampsManager() {
                   <Sparkles size={11} /> PRIME
                 </button>
 
-                <div className="flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-1">
                   <button
                     onClick={() => setHistoryModalDesign(design)}
                     className="p-1.5 text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors cursor-pointer"
@@ -1215,7 +1221,7 @@ export function AdminStampsManager() {
 
                   <div>
                     <label className="block text-[10px] font-mono text-neutral-400 uppercase mb-1">Ordem no catálogo</label>
-                    <input
+                    <EditableNumberInput
                       type="number"
                       min="1"
                       value={formData.displayOrder}
@@ -1276,7 +1282,7 @@ export function AdminStampsManager() {
                               <span>Quantidade</span>
                               {editingDesign?.id && formData.availableSizes[index]?.trim() && <span className="truncate normal-case text-neutral-400">Saldo: {readStampSizeBalance(editingDesign.stockBySize, formData.availableSizes[index]) ?? 'sem contagem'}</span>}
                             </span>
-                            <input
+                            <EditableNumberInput
                               type="number"
                               min="0"
                               step="1"

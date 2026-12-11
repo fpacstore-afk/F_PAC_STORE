@@ -1,3 +1,4 @@
+import { EditableNumberInput } from '../../../EditableNumberInput';
 import React, { useState, useEffect, useMemo } from 'react';
 import { 
   Briefcase, 
@@ -1164,7 +1165,7 @@ export const CommercialExecutionView: React.FC<CommercialExecutionViewProps> = (
               <div className="grid grid-cols-2 gap-3 p-2 bg-amber-50/50 border border-amber-200/60">
                 <div>
                   <label className="font-bold uppercase text-[9px] block text-amber-900">Impacto Receita Esperado (R$)</label>
-                  <input
+                  <EditableNumberInput
                     type="number"
                     value={newActionRevenueImpact}
                     onChange={(e) => setNewActionRevenueImpact(e.target.value === '' ? '' : Number(e.target.value))}
@@ -1174,7 +1175,7 @@ export const CommercialExecutionView: React.FC<CommercialExecutionViewProps> = (
                 </div>
                 <div>
                   <label className="font-bold uppercase text-[9px] block text-amber-900">Impacto Margem Esperado (R$)</label>
-                  <input
+                  <EditableNumberInput
                     type="number"
                     value={newActionMarginImpact}
                     onChange={(e) => setNewActionMarginImpact(e.target.value === '' ? '' : Number(e.target.value))}

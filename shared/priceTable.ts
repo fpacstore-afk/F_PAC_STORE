@@ -16,9 +16,15 @@ export type PriceRow = { quantity: number; unitCost: number | null; unitPrice: n
 
 // Starting proposal only: no costs are assumed and the owner can edit every tier.
 export const DEFAULT_PRICE_TIERS: PriceTier[] = [
-  { from: 1, margin: .5 }, { from: 3, margin: .45 }, { from: 6, margin: .4 },
-  { from: 11, margin: .35 }, { from: 21, margin: .3 },
+  { from: 1, margin: .37 }, { from: 3, margin: .32 }, { from: 6, margin: .27 },
+  { from: 11, margin: .22 }, { from: 21, margin: .17 },
 ];
+/** Upgrade the original, unchanged 50% pyramid to the owner's 37% baseline. */
+export function updateLegacyPriceTiers(tiers: PriceTier[]): PriceTier[] {
+  const old = [50, 45, 40, 35, 30];
+  if (tiers.length !== old.length || tiers.some((tier, index) => tier.from !== DEFAULT_PRICE_TIERS[index].from || Math.round(tier.margin * 100) !== old[index])) return tiers;
+  return DEFAULT_PRICE_TIERS.map(tier => ({ ...tier }));
+}
 export const emptyFulfillment = (): FulfillmentCosts => ({ bag: null, flyer: null, sticker: null, transparentBag: null, tag: null, sizeLabel: null, tagPin: null, bagCapacity: 3 });
 export const emptyFixedCosts = (): FixedCosts => ({ labor: null, consumables: null, overhead: null, inboundFreight: null, setup: null, taxRate: null });
 export const emptyPriceTable = (): PriceTableConfig => ({ tiers: DEFAULT_PRICE_TIERS.map(tier => ({ ...tier })), profiles: [], fulfillment: emptyFulfillment(), fixedCosts: emptyFixedCosts() });
@@ -76,7 +82,7 @@ export function quoteProductLabel(product: Pick<Entry, 'name' | 'supplier' | 'co
   return `${product.name} · ${supplierQuoteName(product) || 'Fornecedor não informado'}`;
 }
 
-function quoteProductLine(product: Pick<Entry, 'name' | 'supplier' | 'code'>): string {
+export function quoteProductLine(product: Pick<Entry, 'name' | 'supplier' | 'code'>): string {
   if (product.name === 'Camiseta 30.1' && product.supplier === 'Zimm') {
     if (product.code === 'ZIM-001') return 'Comfort';
     if (product.code === 'ZIM-005') return 'Premium';

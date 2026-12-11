@@ -1,3 +1,4 @@
+import { EditableNumberInput } from './EditableNumberInput';
 import React, { useState, useEffect } from 'react';
 import { 
   Plus, Tag, Calendar, ShoppingBag, TrendingUp, Info, 
@@ -572,7 +573,7 @@ export const AdminPromotions: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-[9px] font-black uppercase tracking-widest text-gray-500 mb-1">Grau de Prioridade</label>
-                  <input 
+                  <EditableNumberInput
                     type="number" 
                     value={priority} 
                     onChange={(e) => setPriority(Math.max(1, parseInt(e.target.value) || 1))} 
@@ -673,7 +674,7 @@ export const AdminPromotions: React.FC = () => {
                     <label htmlFor="campaign-discount-value" className="block text-[9px] font-black uppercase tracking-widest text-gray-500 mb-1">
                       {discountType === 'fixed_amount' ? 'Valor do Desconto (R$)' : 'Porcentagem de Desconto (%)'}
                     </label>
-                    <input 
+                    <EditableNumberInput
                       id="campaign-discount-value"
                       type="number"
                       step="any"
@@ -707,7 +708,7 @@ export const AdminPromotions: React.FC = () => {
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="block text-[9px] font-black uppercase tracking-widest text-gray-500 mb-1">Qtd Mínima Peças</label>
-                      <input 
+                      <EditableNumberInput
                         type="number" 
                         value={comboQty} 
                         onChange={(e) => setComboQty(Number(e.target.value) || 2)}
@@ -716,7 +717,7 @@ export const AdminPromotions: React.FC = () => {
                     </div>
                     <div>
                       <label className="block text-[9px] font-black uppercase tracking-widest text-gray-500 mb-1">Desconto Combo (%)</label>
-                      <input 
+                      <EditableNumberInput
                         type="number" 
                         value={comboDiscountPercent} 
                         onChange={(e) => setComboDiscountPercent(e.target.value === '' ? '' : Number(e.target.value))}
@@ -733,14 +734,14 @@ export const AdminPromotions: React.FC = () => {
                     {progressiveRulesInput.map((rule, idx) => (
                       <div key={idx} className="flex gap-2 items-center">
                         <span className="text-[9px] font-black uppercase tracking-widest text-gray-400">Leve de</span>
-                        <input 
+                        <EditableNumberInput
                           type="number" 
                           value={rule.qty} 
                           onChange={(e) => updateProgressiveRule(idx, 'qty', Number(e.target.value) || 0)}
                           className="w-16 text-xs text-center border-2 border-black p-1.5"
                         />
                         <span className="text-[9px] font-black uppercase tracking-widest text-gray-400">peças, receba</span>
-                        <input 
+                        <EditableNumberInput
                           type="number" 
                           value={rule.discount_percent} 
                           onChange={(e) => updateProgressiveRule(idx, 'discount_percent', e.target.value === '' ? '' : Number(e.target.value))}
@@ -756,7 +757,7 @@ export const AdminPromotions: React.FC = () => {
                 {discountType === 'free_shipping' && (
                   <div>
                     <label className="block text-[9px] font-black uppercase tracking-widest text-gray-500 mb-1">Gatilho Mapeado de Valor Mínimo (R$ - 0 p/ incondicional)</label>
-                    <input 
+                    <EditableNumberInput
                       type="number" 
                       value={freeShippingThreshold} 
                       onChange={(e) => setFreeShippingThreshold(Number(e.target.value) || 0)}
@@ -802,7 +803,7 @@ export const AdminPromotions: React.FC = () => {
                 {discountType === 'cashback' && (
                   <div>
                     <label className="block text-[9px] font-black uppercase tracking-widest text-gray-500 mb-1">Porcentagem de Cashback Retornado (%)</label>
-                    <input 
+                    <EditableNumberInput
                       type="number" 
                       value={cashbackPercentage} 
                       onChange={(e) => setCashbackPercentage(e.target.value === '' ? '' : Number(e.target.value))}
@@ -815,7 +816,7 @@ export const AdminPromotions: React.FC = () => {
                 {discountType === 'pix_discount' && (
                   <div>
                     <label className="block text-[9px] font-black uppercase tracking-widest text-gray-500 mb-1">Porcentagem OFF exclusivo pagar no Pix (%)</label>
-                    <input 
+                    <EditableNumberInput
                       type="number" 
                       value={pixDiscount} 
                       onChange={(e) => setPixDiscount(e.target.value === '' ? '' : Number(e.target.value))}
@@ -828,7 +829,7 @@ export const AdminPromotions: React.FC = () => {
                 {discountType === 'min_value' && (
                   <div>
                     <label className="block text-[9px] font-black uppercase tracking-widest text-gray-500 mb-1">Valor Mínimo para Conceder o Desconto (R$)</label>
-                    <input 
+                    <EditableNumberInput
                       type="number" 
                       value={minimumCartValue} 
                       onChange={(e) => setMinimumCartValue(Number(e.target.value) || 0)}

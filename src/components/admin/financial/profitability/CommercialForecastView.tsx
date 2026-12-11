@@ -1,3 +1,4 @@
+import { EditableNumberInput } from '../../../EditableNumberInput';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   TrendingUp,
@@ -794,7 +795,7 @@ export const CommercialForecastView: React.FC<CommercialForecastViewProps> = ({
                       <label className="text-[9px] font-bold uppercase text-gray-600 block mb-1">
                         Ajuste Tráfego Pago (R$):
                       </label>
-                      <input
+                      <EditableNumberInput
                         type="number"
                         value={trafficAdj}
                         onChange={e => setTrafficAdj(Number(e.target.value))}
@@ -806,7 +807,7 @@ export const CommercialForecastView: React.FC<CommercialForecastViewProps> = ({
                       <label className="text-[9px] font-bold uppercase text-gray-600 block mb-1">
                         Ajuste Despesas Fixas (R$):
                       </label>
-                      <input
+                      <EditableNumberInput
                         type="number"
                         value={fixedAdj}
                         onChange={e => setFixedAdj(Number(e.target.value))}

@@ -1,3 +1,4 @@
+import { EditableNumberInput } from '../../EditableNumberInput';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   FileText, Image as ImageIcon, Palette, Film, Box, Tag, Layers, 
@@ -385,7 +386,7 @@ export const ProductFormWizard: React.FC<ProductFormWizardProps> = ({
                 </label>
                 <div className="relative">
                   <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 font-mono text-xs">R$</span>
-                  <input 
+                  <EditableNumberInput
                     type="number"
                     step="0.01"
                     required
@@ -406,7 +407,7 @@ export const ProductFormWizard: React.FC<ProductFormWizardProps> = ({
                 </label>
                 <div className="relative">
                   <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 font-mono text-xs">R$</span>
-                  <input 
+                  <EditableNumberInput
                     type="number"
                     step="0.01"
                     placeholder="79.90"
@@ -426,7 +427,7 @@ export const ProductFormWizard: React.FC<ProductFormWizardProps> = ({
                 </label>
                 <div className="relative">
                   <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 font-mono text-xs">R$</span>
-                  <input 
+                  <EditableNumberInput
                     type="number"
                     step="0.01"
                     placeholder="42.00"
@@ -642,7 +643,7 @@ export const ProductFormWizard: React.FC<ProductFormWizardProps> = ({
                     <tr key={item.size}>
                       <td className="py-3 font-mono font-black text-white text-sm">{item.size}</td>
                       <td className="py-3">
-                        <input 
+                        <EditableNumberInput
                           type="number"
                           min={0}
                           value={item.quantity}
@@ -656,7 +657,7 @@ export const ProductFormWizard: React.FC<ProductFormWizardProps> = ({
                         />
                       </td>
                       <td className="py-3">
-                        <input 
+                        <EditableNumberInput
                           type="number"
                           min={0}
                           value={item.minStock}

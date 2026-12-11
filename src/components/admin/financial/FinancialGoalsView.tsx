@@ -1,3 +1,4 @@
+import { EditableNumberInput } from '../../EditableNumberInput';
 import React, { useEffect, useMemo, useState } from 'react';
 import { doc, writeBatch } from 'firebase/firestore';
 import { Calendar, Save, Target, TrendingUp } from 'lucide-react';
@@ -127,7 +128,7 @@ export function FinancialGoalsView({ orders }: FinancialGoalsViewProps) {
           <select aria-label="Mês da meta" value={month} onChange={event => setMonth(Number(event.target.value))} className="min-h-11 rounded-lg border border-white/20 bg-neutral-900 px-3 py-2 text-xs font-bold">
             {Array.from({ length: 12 }, (_, index) => <option key={index} value={index}>{new Date(2024, index, 1).toLocaleDateString('pt-BR', { month: 'long' })}</option>)}
           </select>
-          <input aria-label="Ano da meta" type="number" inputMode="numeric" value={year} onChange={event => setYear(Number(event.target.value) || now.getFullYear())} className="min-h-11 w-24 rounded-lg border border-white/20 bg-neutral-900 px-3 py-2 text-xs font-bold" />
+          <EditableNumberInput aria-label="Ano da meta" type="number" inputMode="numeric" value={year} onChange={event => setYear(Number(event.target.value) || now.getFullYear())} className="min-h-11 w-24 rounded-lg border border-white/20 bg-neutral-900 px-3 py-2 text-xs font-bold" />
         </div>
       </div>
 
