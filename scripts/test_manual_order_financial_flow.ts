@@ -249,6 +249,52 @@ async function main() {
   checks++;
   console.log('PASS gifts preserve cost coverage without revenue, receivables, loyalty or duplicate cash/event entries');
 
+  // A sale and a complimentary piece share one order, but only the sale is payable.
+  await db.collection('products').doc('mixed-sale-shirt').set({ name: 'Camisa vendida' });
+  await db.collection('product_costs').doc('mixed-sale-shirt').set({ costPrice: 20, costCalculation: { coverage: 'complete' } });
+  await db.collection('products').doc('mixed-gift-sticker').set({ name: 'Adesivo brinde' });
+  await db.collection('product_costs').doc('mixed-gift-sticker').set({ costPrice: 5, costCalculation: { coverage: 'complete' } });
+  const mixedId = 'MANUAL-MIXED-SALE-GIFT';
+  const mixedOrder = { ...order, id: mixedId, isGift: false, orderKind: 'sale', shippingStatus: 'pending', subtotal: 100,
+    items: [
+      { id: 'mixed-sale-shirt', quantity: 1, price: 100, isGift: false, itemKind: 'sale' },
+      { id: 'mixed-gift-sticker', quantity: 1, price: 0, isGift: true, itemKind: 'gift' }
+    ] };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const response = responseCapture();
+    await createManualOrderController({ body: { order: mixedOrder }, user: { uid: 'isolated-test', email: 'isolated@example.invalid' } } as any, response);
+    assert.equal(response.statusCode, 201, JSON.stringify(response.body));
+  }
+  const mixedSaved = (await db.collection('orders').doc(mixedId).get()).data();
+  assert.equal(mixedSaved.isGift, false);
+  assert.equal(mixedSaved.orderKind, 'sale');
+  assert.deepEqual(mixedSaved.items.map((item: any) => [item.isGift, item.price]), [[false, 100], [true, 0]]);
+  assert.equal(mixedSaved.total, 100);
+  assert.equal(mixedSaved.payment.pendingAmount, 100);
+  assert.equal(mixedSaved.giftCost.knownCost, 5);
+  assert.equal((await db.collection('financial_events').where('orderId', '==', mixedId).get()).docs.length, 1);
+  const mixedDre = calculateFinancialDRE([mixedSaved]);
+  assert.equal(mixedDre.cogs, 25, 'the gift cost must be counted exactly once');
+  assert.equal(mixedDre.giftCosts, 5);
+  assert.equal(mixedDre.giftOrdersCount, 1);
+  assert.equal(mixedDre.totalValidOrders, 1);
+  assert.equal(serverDRE([mixedSaved]).cogs, 25);
+  const { giftReportRows } = await import('../shared/giftReporting');
+  const mixedGiftRows = giftReportRows([mixedSaved]);
+  assert.equal(mixedGiftRows.length, 1);
+  assert.equal(mixedGiftRows[0].units, 1);
+  assert.equal(mixedGiftRows[0].merchandiseCost, 5);
+  assert.equal(mixedGiftRows[0].shippingCost, 0);
+  const paidMixed = { ...mixedSaved, customerPhone: '47997465602', paymentStatus: 'approved', amountPaid: 100, payment: { status: 'approved', paidAmount: 100, pendingAmount: 0 } };
+  const loyalty = processCustomerLoyaltyList([paidMixed]);
+  assert.equal(loyalty[0]?.orderCount, 1);
+  assert.equal(loyalty[0]?.itemsBoughtCount, 1, 'the complimentary item is excluded from purchases');
+  const mismatched = responseCapture();
+  await createManualOrderController({ body: { order: { ...mixedOrder, id: 'MANUAL-MIXED-INVALID', subtotal: 105 } }, user: { uid: 'isolated-test' } } as any, mismatched);
+  assert.equal(mismatched.statusCode, 400, 'a gift cannot be charged as part of the sale subtotal');
+  checks++;
+  console.log('PASS mixed sale and gift keep separate price, cost, report and one idempotent gift event');
+
   console.log(`${checks} manual-order financial flow checks passed; isolated database, no production writes.`);
 }
 

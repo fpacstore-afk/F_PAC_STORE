@@ -33,7 +33,7 @@ export async function editManualCustomOrderController(req: Request, res: Respons
       if (!snapshot.exists) invalid('Pedido não encontrado.', 404);
       const order = snapshot.data()!;
       if (!order.isManual || (order.stockControl === 'move' && order.inventoryAllocationVersion !== 1) || !order.items?.length || !order.items.every((item: any) => item.customProduct && item.customDetails)) invalid('Esta edição está disponível para pedidos manuais personalizados compatíveis com o controle de estoque.');
-      if (order.isGift === true || order.orderKind === 'gift') invalid('A edição de brindes precisa preservar o lançamento do custo. Faça essa revisão no financeiro antes de alterar as peças.');
+      if (order.isGift === true || order.orderKind === 'gift' || order.items.some((item: any) => item.isGift === true)) invalid('A edição de brindes precisa preservar o lançamento do custo. Faça essa revisão no financeiro antes de alterar as peças.');
       if (Number(order.customEditRevision || 0) !== expectedRevision) invalid('O pedido foi alterado por outra pessoa. Feche e abra a edição para carregar a versão atual.', 409);
       const statuses = [order.status, order.shippingStatus, order.productionStatus, order.paymentStatus].map(value => String(value || '').toLowerCase());
       if (statuses.some(value => ['shipped', 'delivered', 'entregue', 'cancelled', 'canceled', 'cancelado', 'completed', 'finalizado', 'concluído', 'refunded'].includes(value))) invalid('Reabra a operação do pedido antes de editar peças ou artes.');

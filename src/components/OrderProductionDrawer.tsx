@@ -650,7 +650,7 @@ export const OrderProductionDrawer: React.FC<OrderProductionDrawerProps> = ({
                 </button>}
               </div>
 
-              {order.isManual && !order.isGift && order.orderKind !== 'gift' && order.items?.length > 0 && order.items.every((item: any) => item.customProduct) && <ManualCustomOrderEditor key={order.id} order={order} stamps={stamps} />}
+              {order.isManual && !order.isGift && order.orderKind !== 'gift' && order.items?.length > 0 && order.items.every((item: any) => item.customProduct && item.isGift !== true) && <ManualCustomOrderEditor key={order.id} order={order} stamps={stamps} />}
               <MockupApprovalPanel key={`approval-${order.id}`} order={order} />
 
               {isEditingOrderDetails && (
