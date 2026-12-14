@@ -72,7 +72,8 @@ export async function updateProductionStatus(
   orderId: string,
   newStatus: string,
   operator: string = 'Admin',
-  note?: string
+  note?: string,
+  authorizationCode?: string
 ) {
   if (!orderId) throw new Error('ID do pedido não fornecido.');
 
@@ -83,6 +84,7 @@ export async function updateProductionStatus(
       newStatus,
       currentStage: newStatus,
       note,
+      ...(authorizationCode ? { authorizationCode, confirmOverride: true } : {}),
       operator
     })
   });

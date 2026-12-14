@@ -25,6 +25,7 @@ import {
 import { dispatchStageNotification } from '../services/productionNotification.service.js';
 import { earnPurchaseCashback, releasePurchaseCashback, reversePurchaseCashback, restoreRedeemedCashback } from '../services/cashback.service.js';
 import { prepareManualOrderCosts } from '../services/orderCosts.service.js';
+import crypto from 'node:crypto';
 
 /**
  * Admin Controller for Phase 7 Operational Production Features:
@@ -37,7 +38,7 @@ import { prepareManualOrderCosts } from '../services/orderCosts.service.js';
 export async function updateOrderProductionStatus(req: Request, res: Response) {
   try {
     const orderId = req.params.orderId || req.params.id;
-    const { newStatus, currentStage, note, priority, assignedTo, productionDueDate } = req.body;
+    const { newStatus, currentStage, note, priority, assignedTo, productionDueDate, authorizationCode, confirmOverride } = req.body;
     const user = (req as any).user;
 
     if (!orderId || !newStatus) {
@@ -53,6 +54,18 @@ export async function updateOrderProductionStatus(req: Request, res: Response) {
 
     const db = getDb();
     const orderRef = db.collection('orders').doc(orderId);
+    // The authorization is checked before the transaction and again the order's
+    // current shipping state is read inside the transaction.
+    let correctionAuthorized = false;
+    if (confirmOverride === true && typeof authorizationCode === 'string') {
+      if (authorizationCode.length < 8 || authorizationCode.length > 128) return res.status(403).json({ error: 'Senha administrativa incorreta.' });
+      const secret = (await db.collection('server_secrets').doc('stock_destructive_authorization').get()).data();
+      if (!secret?.salt || !secret?.hash) return res.status(409).json({ error: 'Configure a senha administrativa na aba Estoque antes de corrigir um pedido entregue.' });
+      const expected = Buffer.from(String(secret.hash), 'hex');
+      const actual = Buffer.from(crypto.scryptSync(authorizationCode, String(secret.salt), 64).toString('hex'), 'hex');
+      if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) return res.status(403).json({ error: 'Senha administrativa incorreta.' });
+      correctionAuthorized = true;
+    }
 
     // PRODUCTION 2.0: the authoritative read, transition validation and write
     // must happen in the SAME Firestore transaction. Firestore retries the
@@ -75,7 +88,8 @@ export async function updateOrderProductionStatus(req: Request, res: Response) {
 
 
       const eligibility = assertProductionOrderEligible(orderData);
-      if (!eligibility.eligible) {
+      const shippingCorrection = eligibility.error === 'PRODUCTION_BLOCKED_SHIPPING' && correctionAuthorized;
+      if (!eligibility.eligible && !shippingCorrection) {
         const err: any = new Error(eligibility.message || 'Pedido não elegível para produção.');
         err.code = eligibility.error || 'PRODUCTION_ORDER_NOT_ELIGIBLE';
         err.status = 400;
@@ -96,7 +110,7 @@ export async function updateOrderProductionStatus(req: Request, res: Response) {
       }
 
       const direction = getProductionTransitionDirection(currentProdStatus, newStatus);
-      if (direction === 'backward') {
+      if (direction === 'backward' && !shippingCorrection) {
         if (!note || typeof note !== 'string' || note.trim().length === 0) {
           const err: any = new Error('Para retornar uma etapa de produção é obrigatório fornecer o motivo/observação.');
           err.code = 'PRODUCTION_REGRESSION_REASON_REQUIRED';
@@ -117,7 +131,8 @@ export async function updateOrderProductionStatus(req: Request, res: Response) {
         previousStatus: currentProdStatus,
         timestamp,
         message: note || `Estágio de produção alterado para ${stageName}`,
-        operator: user?.email || user?.uid || 'Admin'
+        operator: user?.email || user?.uid || 'Admin',
+        ...(shippingCorrection ? { manualOverride: true, shippingStatusAtCorrection: orderData.shipping?.status || orderData.shippingStatus } : {})
       };
 
       const updatePayload: any = {
@@ -150,10 +165,10 @@ export async function updateOrderProductionStatus(req: Request, res: Response) {
         updatePayload.productionDueDate = productionDueDate;
       }
 
-      if (['estamparia', 'embalagem', 'ready', 'completed'].includes(newStatus)) await transferGarmentsToProduction(transaction, db, orderId, orderData, newStatus);
+      if (!shippingCorrection && ['estamparia', 'embalagem', 'ready', 'completed'].includes(newStatus)) await transferGarmentsToProduction(transaction, db, orderId, orderData, newStatus);
       transaction.update(orderRef, updatePayload);
 
-      return { currentProdStatus, timestamp, stageName };
+      return { currentProdStatus, timestamp, stageName, shippingCorrection };
     });
 
     await recordAuditLog({
@@ -165,6 +180,7 @@ export async function updateOrderProductionStatus(req: Request, res: Response) {
       metadata: {
         previousStatus: transitionResult.currentProdStatus,
         newStatus,
+        manualOverride: transitionResult.shippingCorrection,
         currentStage: transitionResult.stageName,
         note,
         priority,
@@ -180,7 +196,7 @@ export async function updateOrderProductionStatus(req: Request, res: Response) {
 
     // Notify only after the transition commits; failures never undo production.
     let notification: any = { skipped: true, reason: 'Etapa não alterada.' };
-    if (transitionResult.currentProdStatus !== newStatus) {
+    if (transitionResult.currentProdStatus !== newStatus && !transitionResult.shippingCorrection) {
       notification = await dispatchStageNotification({
         orderId, newStageId: newStatus,
         previousStageId: transitionResult.currentProdStatus,

@@ -105,6 +105,7 @@ const gifts: any[] = [
   { id: 'waiting', isGift: true, productionStatus: 'completed', createdAt: '2026-10-05T12:00:00Z', items: [{ name: 'Camisa', quantity: 3, unitCostSnapshot: 12, costCoverage: 'estimated' }], giftCost: { knownCost: 36, unknownUnits: 3, coverage: 'partial' } },
   { id: 'cancelled', isGift: true, status: 'cancelled', deliveredAt: '2026-10-01', createdAt: '2026-10-01T12:00:00Z', items: [{ quantity: 100, unitCostSnapshot: 100 }] },
   { id: 'catalog-estimate', isGift: true, shippingStatus: 'delivered', createdAt: '2026-10-01T01:00:00Z', items: [{ productId: 'sku', quantity: 2 }] },
+  { id: 'legacy-zero-cost', isGift: true, shippingStatus: 'delivered', createdAt: '2026-10-06T12:00:00Z', items: [{ productId: 'sku', quantity: 1, unitCostSnapshot: 0, totalCostSnapshot: 0, costCoverage: 'unavailable' }], giftCost: { knownCost: 0, unknownUnits: 1, coverage: 'partial' } },
   { id: 'unknown-date', isGift: true, status: 'delivered', items: [{ name: 'Custom', quantity: 1, costCoverage: 'unavailable' }], shippingCost: 0 },
   { id: 'no-items', isGift: true, status: 'delivered', giftCost: { knownCost: 7, unknownUnits: 0, coverage: 'complete' }, shippingCost: 0 },
 ];
@@ -121,30 +122,32 @@ assert.equal(byId('waiting').estimatedCost, 36);
 assert.equal(byId('catalog-estimate').knownCost, 0, 'current catalog cannot be presented as a historical gift cost');
 assert.equal(byId('catalog-estimate').estimatedCost, 40);
 assert.equal(byId('catalog-estimate').pendingUnits, 2);
+assert.equal(byId('legacy-zero-cost').knownCost, 0, 'a placeholder zero is not a recorded product cost');
+assert.equal(byId('legacy-zero-cost').estimatedCost, 20, 'known catalog costs are shown separately as estimates');
 assert.equal(byId('catalog-estimate').date, '2026-09-30', 'period boundaries use São Paulo time');
 assert.equal(byId('unknown-date').shippingMissing, false, 'explicit zero shipping is a recorded cost');
 assert.equal(byId('no-items').missingItems, true);
 assert.equal(byId('no-items').units, 0, 'missing lines must not invent a quantity');
 const totals = summarizeGiftRows(rows);
-assert.deepEqual(totals.delivered, { orders: 4, units: 5, knownCost: 42, estimatedCost: 40, pendingUnits: 3 });
+assert.deepEqual(totals.delivered, { orders: 5, units: 6, knownCost: 42, estimatedCost: 60, pendingUnits: 4 });
 assert.deepEqual(totals.open, { orders: 1, units: 3, knownCost: 0, estimatedCost: 36, pendingUnits: 3 });
 assert.equal(totals.cancelledOrders, 1);
-assert.equal(totals.active.units, 8);
+assert.equal(totals.active.units, 9);
 assert.equal(totals.active.knownCost, 42, 'cancelled orders are retained in history but excluded from the accumulated cost');
 assert.equal(totals.missingItems, 1);
 assert.equal(totals.undated, 2);
-assert.equal(totals.shippingMissing, 2);
+assert.equal(totals.shippingMissing, 3);
 assert.equal(JSON.stringify(gifts), giftSnapshot, 'gift report must not mutate orders, stocks or financial events');
 const october = { start: '2026-10-01', end: '2026-10-31' };
-assert.deepEqual(giftsInRange(rows, october).map(row => row.id).sort(), ['cancelled', 'given', 'waiting']);
-assert.equal(giftsInRange(rows, null).length, 6);
+assert.deepEqual(giftsInRange(rows, october).map(row => row.id).sort(), ['cancelled', 'given', 'legacy-zero-cost', 'waiting']);
+assert.equal(giftsInRange(rows, null).length, 7);
 assert.equal(giftSalesRatio([{ id: 'sale', paidAmount: 100, createdAt: '2026-10-02T12:00:00Z' }, { id: 'free', isGift: true, paidAmount: 10000, createdAt: '2026-10-02T12:00:00Z' }], 35, october), 35);
 assert.equal(giftSalesRatio([], 35, null), null, 'empty revenue is not zero percent or infinity');
 assert.equal(giftSalesRatio([{ paidAmount: 100, createdAt: '2026-10-01' }], 35, october), 35, 'a calendar-only date stays in its original month');
 assert.equal(giftReportRows([{ id: 'date-only', isGift: true, createdAt: '2026-10-01' }])[0].date, '2026-10-01');
 const trend = giftMonthlyTrend(rows, new Date('2026-10-24T12:00:00Z'));
 assert.equal(trend.length, 12);
-assert.deepEqual(trend.at(-1), { month: '2026-10', units: 2, cost: 35 });
+assert.deepEqual(trend.at(-1), { month: '2026-10', units: 3, cost: 35 });
 assert.deepEqual(trend.at(-2), { month: '2026-09', units: 2, cost: 0 });
 const csv = giftReportCsv(rows);
 assert.equal(csv.charCodeAt(0), 0xfeff);
@@ -168,7 +171,7 @@ const renderReport = (props: Record<string, unknown>) => renderToStaticMarkup(cr
   createElement(FinancialPrivacyProvider, null, createElement(GiftReportView, { orders: gifts, ...props }))));
 const hidden = renderReport({});
 assert.match(hidden, /Controle de brindes/);
-assert.match(hidden, /5 un\./);
+assert.match(hidden, /6 un\./);
 assert.match(hidden, /R\$ ••••••/);
 assert.doesNotMatch(hidden, /R\$ 42,00|R\$ 35,00|Custo mensal registrado de brindes entregues/);
 assert.match(hidden, /disabled=""[^>]*><svg[^]*?Exportar CSV/);

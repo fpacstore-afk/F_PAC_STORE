@@ -143,7 +143,7 @@ export const OrderProductionDrawer: React.FC<OrderProductionDrawerProps> = ({
       
       toast.success(`Etapa alterada para: ${newStage.emoji} ${newStage.label}`);
     } catch (err: any) {
-      toast.error(`Erro ao atualizar etapa: ${err.message || 'Falha na conexão'}`);
+      if (err.message !== 'ALTERACAO_CANCELADA') toast.error(`Erro ao atualizar etapa: ${err.message || 'Falha na conexão'}`);
     } finally {
       setIsUpdatingStatus(false);
     }
@@ -206,6 +206,12 @@ export const OrderProductionDrawer: React.FC<OrderProductionDrawerProps> = ({
   const isJoinvilleLocal = (order.cep && isJoinvilleCEP(order.cep)) || String(order.city || '').toLowerCase() === 'joinville';
 
   const totalItemsCount = (order.items || []).reduce((acc: number, item: any) => acc + (Number(item.quantity) || 1), 0);
+  const stampLabel = (item: any) => {
+    const catalogName = stamps.find(stamp => stamp.id === item.stampId)?.name;
+    const savedName = String(item.stampName || '').trim();
+    const printNames = (item.printConfigs || []).map((print: any) => String(print.stamp || stamps.find(stamp => stamp.id === print.stampId)?.name || '').trim()).filter(Boolean);
+    return catalogName || (savedName && savedName !== item.stampId ? savedName : '') || [...new Set(printNames)].join(' + ') || '';
+  };
 
   return (
     <div className="bg-white border-t border-black/10 shadow-2xl overflow-hidden font-sans text-xs">
@@ -707,8 +713,8 @@ export const OrderProductionDrawer: React.FC<OrderProductionDrawerProps> = ({
                             </span>
                           )}
                           {(item.stampId || item.stampName) && (
-                            <span className="bg-[#eab308]/20 text-black border border-[#eab308]/40 px-1.5 py-0.2 uppercase font-mono">
-                              Estampa: #{item.stampId || item.stampName}
+                            <span className="bg-[#eab308]/20 text-black border border-[#eab308]/40 px-1.5 py-0.2">
+                              Estampa: {stampLabel(item) || 'Nome da estampa não registrado'}
                             </span>
                           )}
                         </div>
