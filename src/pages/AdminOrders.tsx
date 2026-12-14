@@ -1826,6 +1826,9 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
 
     setSavingManualOrder(true);
     try {
+      // A failed save may leave a reserved ID while the user changes the cart.
+      // The prefix must keep matching the final order classification.
+      if (manualOrderId.current && manualOrderId.current.startsWith('MANUAL-BRINDE-') !== manualOrderIsGiftOnly) manualOrderId.current = null;
       const orderId = manualOrderId.current ??= `${manualOrderIsGiftOnly ? 'MANUAL-BRINDE' : 'MANUAL'}-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
       
       const subTotalSum = tempItems.reduce((acc, item) => acc + (item.isGift ? 0 : item.price * item.quantity), 0);
