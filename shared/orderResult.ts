@@ -126,6 +126,15 @@ export function calculateFinancialDRE(
     giftUnknownUnits += Math.max(0, Number(o?.giftCost?.unknownUnits) || 0);
   });
   totalCogs += giftCosts;
+  // Mixed orders already include their gift lines in the sale's COGS. Expose
+  // their cost as a gift metric without charging the DRE for it twice.
+  const mixedGiftOrders = validOrders.filter(o => Array.isArray(o?.items) && o.items.some((item: any) => item?.isGift === true));
+  mixedGiftOrders.forEach(o => {
+    const snapshot = Number(o?.giftCost?.knownCost);
+    if (o?.giftCost && Number.isFinite(snapshot) && snapshot >= 0) giftCosts += snapshot;
+    else giftCosts += getOrderCogs({ items: o.items.filter((item: any) => item?.isGift === true) }, productCatalog).cogs;
+    giftUnknownUnits += Math.max(0, Number(o?.giftCost?.unknownUnits) || 0);
+  });
 
   const netReceived = Math.max(0, totalPaid - totalRefunded);
   const costBearingRecords = validOrders.length + giftOrders.length;
@@ -213,7 +222,7 @@ export function calculateFinancialDRE(
     pendingReceivables: Number(totalPending.toFixed(2)),
     cogs: Number(totalCogs.toFixed(2)),
     giftCosts: Number(giftCosts.toFixed(2)),
-    giftOrdersCount: giftOrders.length,
+    giftOrdersCount: giftOrders.length + mixedGiftOrders.length,
     giftUnknownUnits,
     cogsCompleteOrders: completeCostRecords,
     cogsEstimatedOrders: costBearingRecords - completeCostRecords,

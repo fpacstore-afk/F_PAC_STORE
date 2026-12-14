@@ -41,9 +41,10 @@ function giftState(order: any): GiftState {
 }
 
 export function giftReportRows(orders: any[], catalog: any[] = []): GiftReportRow[] {
-  return uniqueOrders(orders).filter(isGiftOrder).map((order, index) => {
+  return uniqueOrders(orders).filter(order => isGiftOrder(order) || (Array.isArray(order.items) && order.items.some((item: any) => item?.isGift === true))).map((order, index) => {
     let merchandiseCost = 0, estimatedCost = 0, pendingUnits = 0, units = 0;
-    const items = (Array.isArray(order.items) ? order.items : []).map((item: any) => {
+    const mixed = !isGiftOrder(order);
+    const items = (Array.isArray(order.items) ? order.items : []).filter((item: any) => !mixed || item?.isGift === true).map((item: any) => {
       const qty = Number(item.quantity ?? item.qty ?? 1), quantity = Number.isFinite(qty) ? Math.max(0, Math.floor(qty)) : 0;
       units += quantity;
       const missing = ['unavailable', 'missing'].includes(item.costCoverage);
@@ -73,9 +74,10 @@ export function giftReportRows(orders: any[], catalog: any[] = []): GiftReportRo
       estimatedCost = Number(stored.knownCost); pendingUnits = Math.max(units, Number(stored.unknownUnits) || 0);
     }
     if (!items.length) pendingUnits = Math.max(0, Number(stored?.unknownUnits) || 0);
-    const shippingMissing = !hasRecordedShippingCost(order);
+    // A mixed sale's freight is assigned to the sale, not copied onto its gift.
+    const shippingMissing = !mixed && !hasRecordedShippingCost(order);
     const actualShipping = shippingMissing ? 0 : getOrderShippingFinances(order).shippingActualCost;
-    const shippingCost = finiteCost(actualShipping) ? actualShipping : 0;
+    const shippingCost = mixed ? 0 : finiteCost(actualShipping) ? actualShipping : 0;
     return { id: String(order.id || `sem-identificador-${index}`), name: readCustomerName(order), date: orderDay(order), state: giftState(order), units,
       merchandiseCost: money(merchandiseCost), shippingCost: money(shippingCost), knownCost: money(merchandiseCost + shippingCost), estimatedCost: money(estimatedCost), pendingUnits,
       shippingMissing, costConflict, missingItems: !items.length || units === 0, reason: String(order.giftReason || order.observations || order.notes || ''), items };

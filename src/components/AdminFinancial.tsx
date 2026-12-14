@@ -1649,7 +1649,7 @@ export function AdminFinancial({ initialSubTab = 'dashboard', selectedOrderId }:
                       </span>
                     )}
                   </div>
-                  <div className="font-mono font-bold text-rose-700">-{formatMoney(dreStats.cogs)}</div>
+                  <div className="font-mono font-bold text-rose-700">-{formatMoney(Math.max(0, dreStats.cogs - dreStats.giftCosts))}</div>
                 </div>
 
                 {dreStats.giftOrdersCount > 0 && (

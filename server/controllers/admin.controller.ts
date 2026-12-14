@@ -247,11 +247,25 @@ export async function createManualOrderController(req: Request, res: Response) {
     const moveGarments = historicalSale ? !order.garmentsAlreadyMoved : order.stockControl === 'move';
     const stockControl = moveGarments ? 'move' : 'no_move';
     const isGift = order?.isGift === true || order?.orderKind === 'gift';
-    const giftItems = isGift
-      ? order.items.map((item: any) => ({ ...item, price: 0 }))
-      : order.items;
-    const giftCost = isGift
-      ? giftItems.reduce((summary: { knownCost: number; unknownUnits: number }, item: any) => {
+    const hasGiftLines = order.items.some((item: any) => item.isGift === true);
+    const hasSaleLines = order.items.some((item: any) => item.isGift !== true);
+    if ((isGift && order.items.some((item: any) => item.isGift === false)) || (!isGift && hasGiftLines && !hasSaleLines)) {
+      return res.status(400).json({ error: 'INVALID_GIFT_LINES', message: 'Confira quais itens são venda e quais são brinde antes de salvar.' });
+    }
+    const giftItems = order.items.map((item: any) => isGift || item.isGift === true
+      ? { ...item, isGift: true, itemKind: 'gift', price: 0 } : item);
+    if (hasGiftLines && !isGift) {
+      const subtotal = Math.round(giftItems.reduce((sum: number, item: any) => sum + Number(item.price) * Number(item.quantity), 0) * 100) / 100;
+      const shipping = Number(order.shipping || 0), discount = Number(order.couponDiscount || 0);
+      const total = Math.round(Math.max(0, subtotal + shipping - discount) * 100) / 100;
+      if (!giftItems.every((item: any) => Number.isFinite(Number(item.price)) && Number(item.price) >= 0)
+        || ![subtotal, shipping, discount, total].every(Number.isFinite) || shipping < 0 || discount < 0
+        || Math.abs(Number(order.subtotal) - subtotal) > .01 || Math.abs(Number(order.total) - total) > .01) {
+        return res.status(400).json({ error: 'INVALID_MIXED_TOTAL', message: 'O total deve incluir apenas os itens vendidos. Confira os preços e o frete.' });
+      }
+    }
+    const giftCost = isGift || hasGiftLines
+      ? giftItems.filter((item: any) => item.isGift === true).reduce((summary: { knownCost: number; unknownUnits: number }, item: any) => {
           const quantity = Math.max(1, Number(item?.quantity) || 1);
           const unitCost = Number(item?.unitCostSnapshot);
           const hasKnownCost = Number.isFinite(unitCost) && unitCost >= 0 && item?.costCoverage !== 'unavailable';
@@ -262,8 +276,15 @@ export async function createManualOrderController(req: Request, res: Response) {
       : null;
     const orderPayload = {
       ...order,
-      ...(isGift ? {
+      ...(isGift || hasGiftLines ? {
         items: giftItems,
+        giftCost: {
+          knownCost: Number(giftCost!.knownCost.toFixed(2)),
+          unknownUnits: giftCost!.unknownUnits,
+          coverage: giftCost!.unknownUnits > 0 ? 'partial' : 'complete'
+        }
+      } : {}),
+      ...(isGift ? {
         subtotal: 0,
         shipping: 0,
         couponDiscount: 0,
@@ -275,11 +296,6 @@ export async function createManualOrderController(req: Request, res: Response) {
         paymentMethod: 'BRINDE',
         isGift: true,
         orderKind: 'gift',
-        giftCost: {
-          knownCost: Number(giftCost!.knownCost.toFixed(2)),
-          unknownUnits: giftCost!.unknownUnits,
-          coverage: giftCost!.unknownUnits > 0 ? 'partial' : 'complete'
-        }
       } : {}),
       id: orderId,
       isManual: true,
@@ -334,7 +350,7 @@ export async function createManualOrderController(req: Request, res: Response) {
     // saída de caixa: a compra da peça já deve aparecer quando foi paga. O
     // evento imutável, com chave determinística, permite que DRE e auditoria
     // o contabilizem sem duplicar custo após uma tentativa repetida.
-    if (isGift) {
+    if (isGift || hasGiftLines) {
       await recordFinancialEvent({
         orderId,
         type: 'manual_adjustment',
@@ -348,7 +364,7 @@ export async function createManualOrderController(req: Request, res: Response) {
       await recordAuditLog({
         userId: (req as any).user?.uid,
         userEmail: (req as any).user?.email,
-        action: 'CREATE_GIFT_ORDER',
+        action: isGift ? 'CREATE_GIFT_ORDER' : 'CREATE_MIXED_GIFT_ORDER',
         resource: 'orders',
         resourceId: orderId,
         metadata: { knownCost: giftCost!.knownCost, unknownUnits: giftCost!.unknownUnits, stockControl: order.stockControl },
