@@ -128,7 +128,7 @@ check('admin order drawer reads and writes the production state, not the global 
   const adminOrders = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/AdminOrders.tsx'), 'utf8');
   assert.match(
     adminOrders,
-    /await updateProductionStatus\(orderId, newStatus, user\?\.email \|\| 'Admin'\)/,
+    /await updateProductionStatus\(orderId, newStatus, user\?\.email \|\| 'Admin', overrideCode \?[^;]+overrideCode\)/,
     'drawer callback must use the production endpoint'
   );
   assert.match(

@@ -15,6 +15,7 @@ import { isConfirmedReceivable, periodChange, previousDashboardRange, receiptTre
 import { calculateFinancialDRE } from '../../utils/orderFinancial';
 import { useFinancialPrivacy } from '../../context/FinancialPrivacyContext';
 import { ManagementDashboardView } from './ManagementDashboardView';
+import { mergeProductsWithPrivateCosts, usePrivateProductCosts } from '../../hooks/usePrivateProductCosts';
 
 const PERIODS = [
   { key: '7d', label: '7 dias', days: 7 },
@@ -49,7 +50,8 @@ function sessionOrigin(session: AnyDoc) {
   if (source.includes('google') && (medium.includes('cpc') || medium.includes('paid') || medium.includes('ads'))) return 'Google Ads';
   if (source.includes('google') || ref.includes('google') || medium.includes('organic')) return 'Tráfego Orgânico';
   if (source.includes('whatsapp') || ref.includes('whatsapp') || ref.includes('wa.me')) return 'WhatsApp';
-  if (!session.referrer || session.referrer === 'Direto' || session.referrer === 'Tráfego Direto') return 'Direto';
+  if (session.referrer === 'Direto' || session.referrer === 'Tráfego Direto') return 'Direto';
+  if (!session.referrer && !source && !medium) return 'Origem não identificada';
   return 'Outros';
 }
 
@@ -63,6 +65,9 @@ export default function ManagementDashboard() {
   const [sessions, setSessions] = useState<AnyDoc[]>([]);
   const [inventory, setInventory] = useState<AnyDoc[]>([]);
   const [products, setProducts] = useState<AnyDoc[]>([]);
+  const { costsByProductId, loading: costsLoading, error: costsError } = usePrivateProductCosts();
+  const costedProducts = useMemo(() => mergeProductsWithPrivateCosts(products, costsByProductId), [products, costsByProductId]);
+  const [designs, setDesigns] = useState<AnyDoc[]>([]);
   const [cashflow, setCashflow] = useState<AnyDoc[]>([]);
   const [investments, setInvestments] = useState<AnyDoc[]>([]);
   const [trafficRecords, setTrafficRecords] = useState<AnyDoc[]>([]);
@@ -79,6 +84,7 @@ export default function ManagementDashboard() {
     let readySessions = false;
     let readyInventory = false;
     let readyProducts = false;
+    let readyDesigns = false;
     let readyCashflow = false;
     let readyInvestments = false;
     let readyTraffic = false;
@@ -89,9 +95,9 @@ export default function ManagementDashboard() {
       setLoadError('Não foi possível carregar todos os dados da gestão. Os indicadores estão indisponíveis até a consulta ser concluída.');
     };
     const updateReady = () => {
-      if (readyOrders && readySessions && readyInventory && readyProducts && readyCashflow && readyInvestments && readyTraffic && readyPayables) {
+      if (readyOrders && readySessions && readyInventory && readyProducts && readyDesigns && readyCashflow && readyInvestments && readyTraffic && readyPayables) {
         setLoading(false);
-        setSyncState(loadFailed ? 'Parte dos dados não pôde ser carregada' : 'Dados atualizados em tempo real');
+        setSyncState(loadFailed ? 'Parte dos dados não pôde ser carregada' : 'Pedidos e catálogo em tempo real; custos privados consultados ao abrir');
       }
     };
 
@@ -117,6 +123,10 @@ export default function ManagementDashboard() {
       setProducts(snap.docs.map(doc => ({ ...doc.data(), id: doc.id })));
       readyProducts = true; updateReady();
     }, () => { reportError(); readyProducts = true; updateReady(); });
+    const unDesigns = onSnapshot(collection(db, 'designs'), snap => {
+      setDesigns(snap.docs.map(doc => ({ ...doc.data(), id: doc.id })));
+      readyDesigns = true; updateReady();
+    }, () => { reportError(); readyDesigns = true; updateReady(); });
 
     const unCashflow = onSnapshot(collection(db, 'financial_cashflow'), snap => {
       setCashflow(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
@@ -138,7 +148,7 @@ export default function ManagementDashboard() {
       readyPayables = true; updateReady();
     }, () => { reportError(); readyPayables = true; updateReady(); });
 
-    return () => { unOrders(); unSessions(); unInventory(); unProducts(); unCashflow(); unInvestments(); unTraffic(); unPayables(); };
+    return () => { unOrders(); unSessions(); unInventory(); unProducts(); unDesigns(); unCashflow(); unInvestments(); unTraffic(); unPayables(); };
   }, [reloadKey]);
 
   const data = useMemo(() => {
@@ -175,7 +185,7 @@ export default function ManagementDashboard() {
       periodRecords(cashflow),
       periodRecords(investments),
       periodRecords(trafficRecords),
-      products,
+      costedProducts,
     );
     const operatingExpenses = dre.fixedExpenses + dre.variableExpenses + dre.otherExpenses + dre.marketingExpenses;
     const payableSummary = summarizePayables(payables);
@@ -201,15 +211,26 @@ export default function ManagementDashboard() {
       }
     });
 
-    const bestMap = new Map<string, { name: string; color: string; size: string; quantity: number }>();
+    const bestMap = new Map<string, { name: string; color: string; size: string; reference: string; quantity: number }>();
     paid.forEach(({ items }) => {
       items.forEach((item: AnyDoc) => {
         const quantity = purchasedQuantity(item);
-        const name = String(item.name || item.title || item.slug || 'Produto');
+        const product = costedProducts.find(product => [item.productId, item.slug, item.parentSlug, item.id].filter(Boolean).some(id => id === product.id || id === product.slug));
+        const stampIds = [item.stampId, ...(item.printConfigs || []).map((print: AnyDoc) => print.stampId)].filter(Boolean);
+        const stampNames = [item.stampName, ...(item.printConfigs || []).map((print: AnyDoc) => print.stamp)].filter((value: unknown) => value && !stampIds.includes(value));
+        const stamp = [...new Set(stampNames.length ? stampNames : stampIds.map(id => designs.find(design => design.id === id)?.name).filter(Boolean))].join(' + ');
+        const name = String(item.displayName || item.name || item.title || product?.name || item.slug || 'Produto').trim();
+        const model = String(item.garmentModelName || product?.garmentModelName || '').trim();
         const color = String(item.color || '—');
         const size = String(item.size || '—');
-        const key = `${name}|${color}|${size}`;
-        const previous = bestMap.get(key) || { name, color, size, quantity: 0 };
+        const generic = /^(personalizar camisa|camiseta personalizada)$/i.test(name);
+        const reference = String(item.sku || product?.sku || item.productId || item.slug || '').trim();
+        const namedProduct = generic && model ? model : name;
+        const label = stamp && !namedProduct.toLocaleLowerCase('pt-BR').includes(stamp.toLocaleLowerCase('pt-BR')) ? `${namedProduct} · ${stamp}` : namedProduct;
+        // Historical generic items without artwork remain separate by their original reference.
+        const identity = stamp || stampIds.join('+') || reference || 'sem referência';
+        const key = `${generic ? identity : (item.productId || reference || label)}|${label}|${color}|${size}`;
+        const previous = bestMap.get(key) || { name: generic && !stamp ? `${label} (arte sem identificação)` : label, color, size, reference: stamp || reference, quantity: 0 };
         previous.quantity += quantity;
         bestMap.set(key, previous);
       });
@@ -285,7 +306,7 @@ export default function ManagementDashboard() {
     return {
       integrity,
       salesAmount: confirmedSalesAmount(periodOrders),
-      gifts: summarizeGiftRows(giftReportRows(periodOrders, products)),
+      gifts: summarizeGiftRows(giftReportRows(periodOrders, costedProducts)),
       unresolvedPayments: orders.filter(order => order.paymentCreationUncertain).length,
       receipts,
       previousReceipts,
@@ -319,12 +340,13 @@ export default function ManagementDashboard() {
       range,
       periodLabel: selected.label,
     };
-  }, [orders, sessions, inventory, products, cashflow, investments, trafficRecords, payables, period]);
+  }, [orders, sessions, inventory, products, costedProducts, designs, cashflow, investments, trafficRecords, payables, period]);
 
   const cashRevision = useMemo(() => ({}), [orders, cashflow, investments, trafficRecords, payables]);
 
   if (loadError) return <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-900"><p>{loadError}</p><button type="button" onClick={() => setReloadKey(key => key + 1)} className="mt-3 rounded-lg bg-black px-4 py-2 text-white">Tentar novamente</button></div>;
-  if (loading) return <p role="status" className="p-5 text-sm">Carregando os dados para calcular os indicadores...</p>;
+  if (loading || costsLoading) return <p role="status" className="p-5 text-sm">Carregando os dados para calcular os indicadores...</p>;
+  if (costsError) return <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-900">Não foi possível carregar os custos privados. Os indicadores financeiros estão indisponíveis até a consulta ser concluída.</div>;
 
   return <ManagementDashboardView
     cashBalance={cashBalance}

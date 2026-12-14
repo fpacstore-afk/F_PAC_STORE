@@ -48,7 +48,7 @@ export function giftReportRows(orders: any[], catalog: any[] = []): GiftReportRo
       const qty = Number(item.quantity ?? item.qty ?? 1), quantity = Number.isFinite(qty) ? Math.max(0, Math.floor(qty)) : 0;
       units += quantity;
       const missing = ['unavailable', 'missing'].includes(item.costCoverage);
-      const explicit = finiteCost(item.totalCostSnapshot) ? Number(item.totalCostSnapshot)
+      const explicit = !missing && finiteCost(item.totalCostSnapshot) ? Number(item.totalCostSnapshot)
         : finiteCost(item.unitCostSnapshot) ? Number(item.unitCostSnapshot) * quantity : null;
       const costItem = { ...item, quantity };
       const saved = getOrderItemCost(costItem);
@@ -60,8 +60,9 @@ export function giftReportRows(orders: any[], catalog: any[] = []): GiftReportRo
       } else if (!missing && saved.costCoverage === 'complete' && finiteCost(saved.totalCost)) merchandiseCost += saved.totalCost;
       else {
         pendingUnits += quantity;
-        const current = getOrderItemCost(costItem, catalog);
-        if (finiteCost(current.totalCost)) estimatedCost += current.totalCost;
+        // Legacy unavailable flags and zero placeholders must not hide a real catalog cost.
+        const current = getOrderItemCost({ ...costItem, costCoverage: undefined, unitCostSnapshot: undefined, totalCostSnapshot: undefined }, catalog);
+        if (current.costCoverage !== 'unavailable' && current.totalCost > 0) estimatedCost += current.totalCost;
       }
       return { name: String(item.name || item.title || 'Produto'), color: String(item.color || '—'), size: String(item.size || '—'), units: quantity };
     });

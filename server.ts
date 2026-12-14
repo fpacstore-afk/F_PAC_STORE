@@ -767,13 +767,13 @@ apiRouter.post('/admin/stamps/:stampId/stock/recount', adminApiLimiter, authenti
     const stampId = String(req.params.stampId || '').trim();
     const reason = String(req.body?.reason || '').trim();
     const counts = req.body?.counts;
-    if (!/^[a-zA-Z0-9_-]{1,128}$/.test(stampId) || !counts || typeof counts !== 'object' || Array.isArray(counts) || Object.keys(counts).length < 1 || Object.keys(counts).length > 5 || reason.length < 3) {
-      return res.status(400).json({ error: 'Informe a estampa, as quantidades por medida e o motivo da contagem.' });
+    if (!/^[a-zA-Z0-9_-]{1,128}$/.test(stampId) || !counts || typeof counts !== 'object' || Array.isArray(counts) || Object.keys(counts).length < 1 || Object.keys(counts).length > 5) {
+      return res.status(400).json({ error: 'Informe a estampa e as quantidades por medida.' });
     }
     if (Object.values(counts).some(value => !Number.isSafeInteger(value) || Number(value) < 0)) {
       return res.status(400).json({ error: 'As quantidades devem ser números inteiros não negativos.' });
     }
-    const result = await recountStampSizes(stampId, counts, (req as any).user?.email || 'admin', reason);
+    const result = await recountStampSizes(stampId, counts, (req as any).user?.email || 'admin', reason || 'Contagem física pelo catálogo');
     return res.json({ success: true, ...result });
   } catch (error: any) {
     return res.status(400).json({ error: error.message || 'Falha ao registrar a contagem da estampa.' });

@@ -30,7 +30,7 @@ import { roundMoney, roundPercent } from '../config/financialDefaults';
 import { getStageFromStatus, PRODUCTION_STAGES } from '../constants/productionStages';
 import { useAuth } from '../context/AuthContext';
 import { FinancialPrivacyProvider, FinancialPrivacyToggle, useFinancialPrivacy } from '../context/FinancialPrivacyContext';
-import { orderDate } from '../../shared/customerPurchases';
+import { isGiftOrder, orderDate } from '../../shared/customerPurchases';
 import { products as staticProducts } from '../data/products';
 import { useInventory } from '../hooks/useInventory';
 import { mergeProductsWithPrivateCosts, usePrivateProductCosts } from '../hooks/usePrivateProductCosts';
@@ -249,6 +249,13 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
     return normalizeManagementTab(searchParams.get('tab')) || defaultTab;
   });
   const [selectedOrderForFinancialDrawer, setSelectedOrderForFinancialDrawer] = useState<any | null>(null);
+  const [productionOverride, setProductionOverride] = useState<{ orderId: string; stage: string; resolve: (password: string) => void; reject: (error: Error) => void } | null>(null);
+  const [productionPassword, setProductionPassword] = useState('');
+  const requestProductionPassword = (order: Order, stage: string) => new Promise<string>((resolve, reject) => {
+    setProductionPassword('');
+    setProductionOverride({ orderId: order.id, stage, resolve, reject });
+  });
+  const requiresProductionOverride = (order: Order) => ['shipped', 'in_transit', 'delivered', 'despachado', 'entregue'].includes(String((order as any).shipping?.status || order.shippingStatus || '').toLowerCase());
   // IDs in this set are local exceptions to the global eye state.
   // Whenever the global control is used, the exceptions are cleared so it
   // deterministically applies to every order and management module.
@@ -1712,6 +1719,7 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
     const currentIndex = PRODUCTION_STAGES.findIndex(stage => stage.id === currentProductionStage);
     const targetIndex = PRODUCTION_STAGES.findIndex(stage => stage.id === productionStage);
     if (targetIndex < 0) throw new Error('Etapa de produção inválida.');
+    const overrideCode = requiresProductionOverride(order) ? await requestProductionPassword(order, productionStage) : undefined;
 
     if (targetIndex > currentIndex) {
       for (let index = Math.max(0, currentIndex + 1); index <= targetIndex; index += 1) {
@@ -1720,6 +1728,7 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
           PRODUCTION_STAGES[index].id,
           user?.email || 'Admin',
           `Avanço pelo painel para ${PRODUCTION_STAGES[index].label}`,
+          overrideCode,
         );
       }
     } else {
@@ -1728,6 +1737,7 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
         productionStage,
         user?.email || 'Admin',
         targetIndex < currentIndex ? 'Correção operacional realizada pelo painel de pedidos.' : undefined,
+        overrideCode,
       );
     }
     await addAuditLog('Alteração de Produção', `Pedido #${order.id} atualizado para produção: ${productionStage}`);
@@ -1837,7 +1847,8 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
       // Construct item list expected by standard renderer
       const finalItems = costedManualItems.map(item => {
         const quantity = Number(item.quantity);
-        const unitCostSnapshot = Number(item.product.costPrice ?? item.product.cost ?? 0);
+        const rawUnitCost = item.product.costPrice ?? item.product.cost;
+        const unitCostSnapshot = rawUnitCost == null || rawUnitCost === '' ? null : Number(rawUnitCost);
         const identity = manualProductIdentity(item.product);
         const stamps = Array.isArray(item.stamps) ? item.stamps : (item.stamp ? [item.stamp] : []);
         const isCustomProduct = item.mode === 'custom';
@@ -1859,9 +1870,9 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
           isGift: item.isGift === true,
           itemKind: item.isGift ? 'gift' : 'sale',
           image: identity.image || '/estampas/logo-fpac.png',
-          unitCostSnapshot: item.unitCostSnapshot ?? unitCostSnapshot,
-          totalCostSnapshot: item.totalCostSnapshot ?? Number((unitCostSnapshot * quantity).toFixed(2)),
-          costCoverage: item.costCoverage || 'unavailable',
+          unitCostSnapshot: item.costCoverage === 'unavailable' ? null : (item.unitCostSnapshot ?? unitCostSnapshot),
+          totalCostSnapshot: item.costCoverage === 'unavailable' ? null : (item.totalCostSnapshot ?? (unitCostSnapshot === null ? null : Number((unitCostSnapshot * quantity).toFixed(2)))),
+          costCoverage: item.costCoverage || (unitCostSnapshot === null ? 'unavailable' : 'complete'),
           ...(item.costComposition ? { costComposition: item.costComposition } : {}),
           stampId: stamps[0]?.id || '',
           stampName: stamps.map((stamp: any) => stamp.name || stamp.code).filter(Boolean).join(' + '),
@@ -2167,11 +2178,15 @@ Total: R$ ${totalSum.toFixed(2)}`;
       0
     ), 0), [orders]);
 
-  const activeOrdersCount = useMemo(() => orders.filter(order => !isAdminOrderCompleted(order) && !isAdminOrderCancelled(order)).length, [orders]);
-  const completedOrdersCount = useMemo(() => orders.filter(isAdminOrderCompleted).length, [orders]);
+  const salesOrders = useMemo(() => orders.filter(order => !isGiftOrder(order)), [orders]);
+  const activeOrdersCount = useMemo(() => salesOrders.filter(order => !isAdminOrderCompleted(order) && !isAdminOrderCancelled(order)).length, [salesOrders]);
+  const completedOrdersCount = useMemo(() => salesOrders.filter(isAdminOrderCompleted).length, [salesOrders]);
 
   const orderRange = receiptPeriodRange(orderPeriod);
-  const filteredOrders = orders.filter(order => {
+  // A link from Brindes can inspect one gift without mixing gifts into sales totals.
+  const focusedOrderId = searchParams.get('orderId');
+  const filteredOrders = (focusedOrderId ? orders.filter(order => order.id === focusedOrderId) : salesOrders).filter(order => {
+    if (focusedOrderId === order.id) return true;
     if (!dateMatchesRange(orderSaleDateKey(order), orderRange)) return false;
     const searchLower = String(searchTerm || '').toLowerCase();
     const matchesSearch = 
@@ -2278,7 +2293,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
               )}
             >
               <Icon size={14} aria-hidden="true" />
-              {label}{id === 'orders' && showOrderCounts ? ` (${orders.length})` : ''}
+              {label}{id === 'orders' && showOrderCounts ? ` (${salesOrders.length})` : ''}
             </button>
           ))}
         </div>
@@ -2469,7 +2484,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
               >
                 <div>
                   <span className="text-[8px] font-black uppercase tracking-widest text-gray-400 block font-sans">Total Pedidos</span>
-                  <span className="text-xl font-black font-mono tracking-tight mt-0.5 block">{orders.length}</span>
+                  <span className="text-xl font-black font-mono tracking-tight mt-0.5 block">{salesOrders.length}</span>
                 </div>
                 <span className="text-[8px] text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded-sm font-black font-sans uppercase">Geral</span>
               </div>
@@ -2494,7 +2509,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
               >
                 <div>
                   <span className="text-[8px] font-black uppercase tracking-widest text-amber-500 block font-sans">Aguardando Pgto</span>
-                  <span className="text-xl font-black font-mono tracking-tight mt-0.5 block text-amber-600">{orders.filter(o => isAdminPaymentPending(o)).length}</span>
+                  <span className="text-xl font-black font-mono tracking-tight mt-0.5 block text-amber-600">{salesOrders.filter(o => isAdminPaymentPending(o)).length}</span>
                 </div>
                 <span className="text-[8px] text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded-sm font-black font-sans uppercase font-mono">PIX / Pendente</span>
               </div>
@@ -2505,11 +2520,11 @@ Total: R$ ${totalSum.toFixed(2)}`;
               >
                 <div>
                   <span className="text-[8px] font-black uppercase tracking-widest text-blue-600 block font-sans">Em Produção</span>
-                  <span className="text-xl font-black font-mono tracking-tight mt-0.5 block text-blue-700">{orders.filter(o => isAdminOrderInProduction(o)).length}</span>
+                  <span className="text-xl font-black font-mono tracking-tight mt-0.5 block text-blue-700">{salesOrders.filter(o => isAdminOrderInProduction(o)).length}</span>
                 </div>
                 <span className="text-[8px] text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded-sm font-black font-sans uppercase">Produção</span>
               </div>
-              <button type="button" onClick={() => { setOrderListView('all'); setStatusFilter(statusFilter === 'stock_pending' ? 'all' : 'stock_pending'); }} className="bg-white border border-amber-300 p-3 flex items-center justify-between text-left"><div><span className="text-[8px] font-black uppercase tracking-widest text-amber-700 block">Reposição pendente</span><span className="mt-0.5 block text-xl font-black">{orders.filter(order => order.stockFulfillment === 'pending_replenishment' && !isAdminOrderCancelled(order)).length}</span></div><span className="text-[8px] bg-amber-50 px-2 py-1 font-bold">Pedidos sem saldo</span></button>
+              <button type="button" onClick={() => { setOrderListView('all'); setStatusFilter(statusFilter === 'stock_pending' ? 'all' : 'stock_pending'); }} className="bg-white border border-amber-300 p-3 flex items-center justify-between text-left"><div><span className="text-[8px] font-black uppercase tracking-widest text-amber-700 block">Reposição pendente</span><span className="mt-0.5 block text-xl font-black">{salesOrders.filter(order => order.stockFulfillment === 'pending_replenishment' && !isAdminOrderCancelled(order)).length}</span></div><span className="text-[8px] bg-amber-50 px-2 py-1 font-bold">Pedidos sem saldo</span></button>
             </div>
           </div>
 
@@ -2570,9 +2585,9 @@ Total: R$ ${totalSum.toFixed(2)}`;
                   onChange={e => setStatusFilter(e.target.value)} 
                   className="py-1.5 px-2.5 border border-black/10 text-[10px] font-black uppercase tracking-wider focus:outline-none focus:border-[#eab308] cursor-pointer bg-white"
                 >
-                  <option value="all">⚡ TODAS AS ETAPAS ({orders.length})</option>
+                  <option value="all">⚡ TODAS AS ETAPAS ({salesOrders.length})</option>
                   {PRODUCTION_STAGES.map(stage => {
-                    const count = orders.filter(o => getAdminProductionStage(o).id === stage.id).length;
+                    const count = salesOrders.filter(o => getAdminProductionStage(o).id === stage.id).length;
                     return (
                       <option key={stage.id} value={stage.id}>
                         {stage.emoji} {stage.label.toUpperCase()} ({count})
@@ -2666,11 +2681,11 @@ Total: R$ ${totalSum.toFixed(2)}`;
                         prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
                       );
                     }}
-                    className="cursor-pointer bg-white hover:bg-gray-50/60 px-4 md:px-6 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3 select-none transition-colors"
+                    className="cursor-pointer bg-white hover:bg-gray-50/60 px-4 md:px-6 py-3 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(10rem,1fr)_auto] items-center gap-3 select-none transition-colors"
                   >
                     {/* Left block: ID, Date, Origin, Manual Badges */}
-                    <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-4 flex-1">
-                      <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex flex-col gap-1.5">
+                      <div className="flex items-center gap-2 min-w-0">
                         {/* Chevron Indicator */}
                         <span className="text-gray-400 shrink-0">
                           {expandedOrders.includes(order.id) ? (
@@ -2679,8 +2694,8 @@ Total: R$ ${totalSum.toFixed(2)}`;
                             <ChevronDown size={16} />
                           )}
                         </span>
-                        <span className="text-[12px] font-black text-black tracking-tighter break-all">#{order.id}</span>
-                        <span className="text-[9px] text-gray-400 font-bold">{orderSaleDateKey(order)?.split('-').reverse().join('/') || formatDate(order.createdAt)}</span>
+                        <span className="text-xs font-black text-black whitespace-nowrap" title={`Pedido #${order.id}`}>Pedido #{String(order.id).slice(-8)}</span>
+                        <span className="text-[10px] text-gray-500 font-bold whitespace-nowrap">{orderSaleDateKey(order)?.split('-').reverse().join('/') || formatDate(order.createdAt)}</span>
                       </div>
                       
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -2711,17 +2726,13 @@ Total: R$ ${totalSum.toFixed(2)}`;
                     </div>
 
                     {/* Middle block: Customer name & compact items count */}
-                    <div className="flex items-center gap-2 md:w-1/3 min-w-0">
-                      <div className="truncate">
-                        <span className="text-[11px] font-black uppercase text-black tracking-tight block md:inline truncate">{order.customerName}</span>
-                        <span className="text-[9px] text-gray-400 font-bold md:ml-1.5 whitespace-nowrap">
-                          ({(order.items || []).reduce((acc: number, item: any) => acc + (item.quantity || 1), 0)} un)
-                        </span>
-                      </div>
+                    <div className="flex flex-col min-w-0" title={(order.items || []).map((item: any) => item.name).join(', ')}>
+                      <span className="text-xs font-black text-black truncate">{order.customerName || 'Cliente sem nome'}</span>
+                      <span className="text-[10px] text-gray-500 truncate">{(order.items || []).map((item: any) => item.name).filter(Boolean).join(' · ') || 'Sem produtos'} · {(order.items || []).reduce((acc: number, item: any) => acc + (Number(item.quantity) || 1), 0)} un.</span>
                     </div>
 
                     {/* Right block: Total, Status, and toggle */}
-                    <div className="flex min-w-0 flex-col sm:flex-row sm:items-center justify-between md:justify-end gap-2 md:gap-4 border-t pt-2 md:pt-0 md:border-none border-black/5">
+                    <div className="flex min-w-0 flex-col sm:flex-row sm:items-center justify-between lg:justify-end gap-2 border-t pt-2 lg:pt-0 lg:border-none border-black/5">
                       <div className="text-left md:text-right shrink-0">
                         <span className="text-[12px] font-black font-mono text-black">{formatOrderCardMoney(order.id, order.total)}</span>
                         <span className="text-[8px] text-gray-400 font-bold uppercase tracking-wider block leading-none mt-0.5">
@@ -2818,7 +2829,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
                                 try {
                                   await handleStatusUpdate(order, newStatus);
                                 } catch (err: any) {
-                                  toast.error(err.message || 'Erro ao atualizar o pedido.');
+                                  if (err.message !== 'ALTERACAO_CANCELADA') toast.error(err.message || 'Erro ao atualizar o pedido.');
                                 }
                               }}
                               className="w-full min-w-0 sm:w-auto px-2 py-1.5 text-[9px] font-black uppercase border border-black/30 bg-white text-black focus:outline-none focus:border-[#eab308] cursor-pointer"
@@ -2842,7 +2853,8 @@ Total: R$ ${totalSum.toFixed(2)}`;
                     <OrderProductionDrawer
                       order={order}
                       onStatusUpdate={async (orderId, newStatus) => {
-                        await updateProductionStatus(orderId, newStatus, user?.email || 'Admin');
+                        const overrideCode = requiresProductionOverride(order) ? await requestProductionPassword(order, newStatus) : undefined;
+                        await updateProductionStatus(orderId, newStatus, user?.email || 'Admin', overrideCode ? 'Correção de produção após expedição confirmada pelo administrador.' : undefined, overrideCode);
                         setOrders(prev => prev.map(o => o.id === orderId ? {
                           ...o,
                           productionStatus: newStatus,
@@ -4798,6 +4810,14 @@ Total: R$ ${totalSum.toFixed(2)}`;
       </AnimatePresence>
 
       {/* Global Order Financial Drawer */}
+      {productionOverride && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4" role="presentation">
+        <form onSubmit={event => { event.preventDefault(); if (!productionPassword.trim()) return; productionOverride.resolve(productionPassword); setProductionPassword(''); setProductionOverride(null); }} role="dialog" aria-modal="true" aria-label="Confirmar correção de produção" className="w-full max-w-md space-y-4 rounded-xl bg-white p-6 shadow-xl">
+          <h2 className="text-lg font-black">Confirmar mudança de produção</h2>
+          <p className="text-sm text-gray-600">O pedido #{productionOverride.orderId.slice(-8)} já foi enviado ou entregue. A correção para {getStageFromStatus(productionOverride.stage).label} ficará registrada no histórico. A entrega não será desfeita.</p>
+          <label className="block text-sm font-bold">Senha administrativa configurada em Estoque<input type="password" autoFocus autoComplete="off" required value={productionPassword} onChange={event => setProductionPassword(event.target.value)} className="mt-2 w-full rounded border border-gray-300 p-3" /></label>
+          <div className="flex justify-end gap-2"><button type="button" onClick={() => { productionOverride.reject(new Error('ALTERACAO_CANCELADA')); setProductionOverride(null); setProductionPassword(''); }} className="rounded border px-4 py-2">Cancelar</button><button type="submit" className="rounded bg-black px-4 py-2 font-bold text-white">Confirmar mudança</button></div>
+        </form>
+      </div>}
       <OrderFinancialDrawer
         order={selectedOrderForFinancialDrawer}
         isOpen={!!selectedOrderForFinancialDrawer}

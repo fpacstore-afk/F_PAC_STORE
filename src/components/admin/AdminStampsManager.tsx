@@ -138,9 +138,8 @@ export function AdminStampsManager() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingDesign, setEditingDesign] = useState<Partial<Design> | null>(null);
   const [saving, setSaving] = useState(false);
-  const [stockReason, setStockReason] = useState('');
   const [countingStock, setCountingStock] = useState(false);
-  const handleRecountStock = async () => {
+  const handleRecountStock = async (quantities = formData.sizeQuantities) => {
     if (!editingDesign?.id) return;
     const sizes = normalizeRegisteredPrimePrintSizes(formData.availableSizes).slice(0, 5);
     const existingSizes = normalizeRegisteredPrimePrintSizes(editingDesign.availableSizes || []).slice(0, 5);
@@ -148,14 +147,10 @@ export function AdminStampsManager() {
       toast.error('Salve as medidas cadastradas e reabra a estampa antes de registrar a contagem física.');
       return;
     }
-    if (stockReason.trim().length < 3) {
-      toast.error('Informe o motivo da contagem física.');
-      return;
-    }
     const counts: Record<string, number> = {};
     for (let index = 0; index < sizes.length; index += 1) {
-      const raw = formData.sizeQuantities[index];
-      const quantity = raw === '' ? NaN : Number(raw);
+      const raw = quantities[index];
+      const quantity = raw === '' || raw == null ? 0 : Number(raw);
       if (!Number.isSafeInteger(quantity) || quantity < 0) {
         toast.error(`Informe uma quantidade inteira não negativa para ${sizes[index]}.`);
         return;
@@ -167,13 +162,12 @@ export function AdminStampsManager() {
     try {
       const response = await authenticatedFetch(`/api/admin/stamps/${encodeURIComponent(editingDesign.id)}/stock/recount`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ counts, reason: stockReason.trim() }),
+        body: JSON.stringify({ counts }),
       });
       const result = await parseApiJson<{ error?: string; before?: number; after?: number; stockBySize?: Record<string, number> }>(response);
       if (!response.ok) throw new Error(result.error || 'Falha ao registrar a contagem física.');
       setEditingDesign(current => current ? { ...current, stockBalance: result.after, stockBySize: result.stockBySize } : current);
       setFormData(current => ({ ...current, sizeQuantities: sizes.map(size => String(result.stockBySize?.[size] ?? 0)) }));
-      setStockReason('');
       toast.success(`Contagem registrada. Saldo total: ${result.after}.`);
     } catch (error: any) { toast.error(error.message); }
     finally { setCountingStock(false); }
@@ -389,13 +383,11 @@ export function AdminStampsManager() {
       readyToShip: false,
       displayOrder: designs.length + 1,
     });
-    setStockReason('');
     setIsModalOpen(true);
   };
 
   // Open Edit Modal
   const handleOpenEdit = (design: Design) => {
-    setStockReason('');
     setEditingDesign(design);
     setFormData({
       code: design.code,
@@ -403,7 +395,7 @@ export function AdminStampsManager() {
       category: design.category,
       compatibleProducts: design.compatibleProducts || [],
       availableSizes: design.availableSizes || [],
-      sizeQuantities: (design.availableSizes || []).map(size => readStampSizeBalance(design.stockBySize, size) === undefined ? '' : String(readStampSizeBalance(design.stockBySize, size))),
+      sizeQuantities: (design.availableSizes || []).map(size => String(readStampSizeBalance(design.stockBySize, size) ?? 0)),
       pngUrl: design.pngUrl,
       svgUrl: design.svgUrl || '',
       mockupUrl: design.mockupUrl,
@@ -497,7 +489,6 @@ export function AdminStampsManager() {
           tags: deleteField(),
           description: deleteField(),
           availableSizes: manualSizes,
-          stockBySize,
           pngUrl: formData.pngUrl,
           image: formData.pngUrl,
           svgUrl: formData.svgUrl,
@@ -1252,7 +1243,7 @@ export function AdminStampsManager() {
                   <label className="block text-[10px] font-mono text-neutral-400 uppercase mb-2">Tamanhos da estampa <span className="text-neutral-600">(até 5, preenchimento manual)</span></label>
                   <div className="rounded border border-neutral-800 bg-neutral-950 p-3">
                     <p className="mb-3 text-[9px] leading-relaxed text-neutral-500">Informe somente as medidas que esta arte realmente possui, por exemplo: <span className="text-neutral-300">Peito 10 × 10 cm</span> ou <span className="text-neutral-300">Costas 28 × 35 cm</span>. Campos vazios não serão salvos.</p>
-                    <p className="mb-3 text-[9px] leading-relaxed text-neutral-500">A quantidade fica ao lado de cada medida. Em uma estampa nova, informe o estoque inicial; em uma estampa existente, informe a contagem física e registre-a abaixo. Salvar os dados da estampa não altera o estoque.</p>
+                    <p className="mb-3 text-[9px] leading-relaxed text-neutral-500">A quantidade fica ao lado de cada medida. Em uma estampa nova, o estoque inicial é salvo com o cadastro. Em uma estampa existente, a contagem é salva ao sair do campo. Salvar os demais dados não altera o estoque.</p>
                     {stampStockNeedsCount && <p className="mb-3 rounded border border-amber-400/40 bg-amber-400/10 p-2 text-[9px] font-bold leading-relaxed text-amber-200">Controle opcional de estampas físicas. Este saldo não bloqueia vendas sob encomenda. Há saldo antigo sem medida atribuída. Faça uma contagem física completa para separar as quantidades sem estimar a distribuição.</p>}
                     <div className="space-y-2">
                       {Array.from({ length: 5 }, (_, index) => (
@@ -1269,7 +1260,7 @@ export function AdminStampsManager() {
                                 availableSizes[index] = nextSize;
                                 if (editingDesign?.id) {
                                   const balance = readStampSizeBalance(editingDesign.stockBySize, nextSize);
-                                  sizeQuantities[index] = balance === undefined ? '' : String(balance);
+                                  sizeQuantities[index] = String(balance ?? 0);
                                 }
                                 return { ...current, availableSizes, sizeQuantities };
                               })}
@@ -1292,6 +1283,13 @@ export function AdminStampsManager() {
                                 sizeQuantities[index] = event.target.value;
                                 return { ...current, sizeQuantities };
                               })}
+                              onBlur={(event) => {
+                                if (!editingDesign?.id || !formData.availableSizes[index]?.trim() || countingStock) return;
+                                const quantities = [...formData.sizeQuantities];
+                                quantities[index] = event.target.value === '' ? '0' : event.target.value;
+                                setFormData(current => ({ ...current, sizeQuantities: quantities }));
+                                if (Number(quantities[index]) !== (readStampSizeBalance(editingDesign.stockBySize, formData.availableSizes[index]) ?? 0)) void handleRecountStock(quantities);
+                              }}
                               placeholder={editingDesign?.id ? 'Contagem' : 'Inicial'}
                               disabled={!formData.availableSizes[index]?.trim()}
                               className="w-full bg-neutral-900 border border-neutral-800 px-2.5 py-2 text-xs text-white focus:border-[#eab308] focus:outline-none disabled:cursor-not-allowed disabled:opacity-40"
@@ -1300,15 +1298,7 @@ export function AdminStampsManager() {
                         </div>
                       ))}
                     </div>
-                    {editingDesign?.id && <div className="mt-3 grid gap-2 border-t border-neutral-800 pt-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-                      <label className="block">
-                        <span className="mb-1 block text-[9px] font-mono uppercase text-neutral-500">Motivo da contagem</span>
-                        <input value={stockReason} onChange={event => setStockReason(event.target.value)} placeholder="Ex.: conferência física de hoje" aria-label="Motivo da contagem física da estampa" className="w-full border border-neutral-800 bg-neutral-900 px-2.5 py-2 text-xs text-white focus:border-[#eab308] focus:outline-none" />
-                      </label>
-                      <button type="button" disabled={countingStock || !(formData.availableSizes || []).filter(size => size.trim()).length} onClick={handleRecountStock} className="w-full bg-[#eab308] px-3 py-2.5 text-[10px] font-black uppercase text-black disabled:opacity-50 sm:w-auto">
-                        {countingStock ? 'Registrando...' : 'Registrar contagem física'}
-                      </button>
-                    </div>}
+                    {editingDesign?.id && <p role="status" className="mt-3 border-t border-neutral-800 pt-3 text-[10px] text-neutral-400">{countingStock ? 'Salvando contagem…' : 'A quantidade é salva automaticamente ao sair do campo. Medidas sem quantidade ficam com saldo zero.'}</p>}
                   </div>
                 </div>
 
