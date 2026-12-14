@@ -1,5 +1,5 @@
 import { EditableNumberInput } from '../EditableNumberInput';
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { db, handleFirestoreError, OperationType } from '../../lib/firebase';
 import { 
   collection, onSnapshot, doc, setDoc, addDoc, updateDoc, deleteDoc, 
@@ -139,7 +139,9 @@ export function AdminStampsManager() {
   const [editingDesign, setEditingDesign] = useState<Partial<Design> | null>(null);
   const [saving, setSaving] = useState(false);
   const [countingStock, setCountingStock] = useState(false);
-  const handleRecountStock = async (quantities = formData.sizeQuantities) => {
+  const recountQueue = useRef<Promise<void>>(Promise.resolve());
+  const stockInputVersion = useRef(0);
+  const handleRecountStock = async (quantities = formData.sizeQuantities, inputVersion = stockInputVersion.current) => {
     if (!editingDesign?.id) return;
     const sizes = normalizeRegisteredPrimePrintSizes(formData.availableSizes).slice(0, 5);
     const existingSizes = normalizeRegisteredPrimePrintSizes(editingDesign.availableSizes || []).slice(0, 5);
@@ -166,8 +168,8 @@ export function AdminStampsManager() {
       });
       const result = await parseApiJson<{ error?: string; before?: number; after?: number; stockBySize?: Record<string, number> }>(response);
       if (!response.ok) throw new Error(result.error || 'Falha ao registrar a contagem física.');
-      setEditingDesign(current => current ? { ...current, stockBalance: result.after, stockBySize: result.stockBySize } : current);
-      setFormData(current => ({ ...current, sizeQuantities: sizes.map(size => String(result.stockBySize?.[size] ?? 0)) }));
+      setEditingDesign(current => current?.id === editingDesign.id ? { ...current, stockBalance: result.after, stockBySize: result.stockBySize } : current);
+      if (inputVersion === stockInputVersion.current) setFormData(current => ({ ...current, sizeQuantities: sizes.map(size => String(result.stockBySize?.[size] ?? 0)) }));
       toast.success(`Contagem registrada. Saldo total: ${result.after}.`);
     } catch (error: any) { toast.error(error.message); }
     finally { setCountingStock(false); }
@@ -360,6 +362,7 @@ export function AdminStampsManager() {
 
   // Open Create Modal
   const handleOpenCreate = () => {
+    stockInputVersion.current += 1;
     const nextCodeNumber = designs.length + 1;
     const formattedCode = `EST-${String(nextCodeNumber).padStart(3, '0')}`;
 
@@ -388,6 +391,7 @@ export function AdminStampsManager() {
 
   // Open Edit Modal
   const handleOpenEdit = (design: Design) => {
+    stockInputVersion.current += 1;
     setEditingDesign(design);
     setFormData({
       code: design.code,
@@ -1278,17 +1282,24 @@ export function AdminStampsManager() {
                               min="0"
                               step="1"
                               value={formData.sizeQuantities[index] || ''}
-                              onChange={(event) => setFormData((current) => {
-                                const sizeQuantities = [...current.sizeQuantities];
-                                sizeQuantities[index] = event.target.value;
-                                return { ...current, sizeQuantities };
-                              })}
+                              onChange={(event) => {
+                                const nextValue = event.target.value;
+                                stockInputVersion.current += 1;
+                                setFormData((current) => {
+                                  const sizeQuantities = [...current.sizeQuantities];
+                                  sizeQuantities[index] = nextValue;
+                                  return { ...current, sizeQuantities };
+                                });
+                              }}
                               onBlur={(event) => {
-                                if (!editingDesign?.id || !formData.availableSizes[index]?.trim() || countingStock) return;
+                                if (!editingDesign?.id || !formData.availableSizes[index]?.trim()) return;
                                 const quantities = [...formData.sizeQuantities];
                                 quantities[index] = event.target.value === '' ? '0' : event.target.value;
                                 setFormData(current => ({ ...current, sizeQuantities: quantities }));
-                                if (Number(quantities[index]) !== (readStampSizeBalance(editingDesign.stockBySize, formData.availableSizes[index]) ?? 0)) void handleRecountStock(quantities);
+                                if (Number(quantities[index]) !== (readStampSizeBalance(editingDesign.stockBySize, formData.availableSizes[index]) ?? 0)) {
+                                  const inputVersion = stockInputVersion.current;
+                                  recountQueue.current = recountQueue.current.catch(() => {}).then(() => handleRecountStock(quantities, inputVersion));
+                                }
                               }}
                               placeholder={editingDesign?.id ? 'Contagem' : 'Inicial'}
                               disabled={!formData.availableSizes[index]?.trim()}
