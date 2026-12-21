@@ -19,8 +19,8 @@ export function applyVerifiedGarmentSpecs(entry: any) {
   if (!entry || norm(entry.supplier) !== 'zimm') return entry;
   const specs: Record<string, any> = {
     'ZIM-004': { measurements: 'P 65×50 M16 | M 68×52 M18 | G 70×56 M18 | GG 72×58 M19', composition: 'Algodão e poliéster 30.1', weight: '250 g/m²', sizes: ['P','M','G','GG'], colors: ['Branco','Areia','Preto','Marrom','Off White','Verde'], shrinkage: '0%', collar: 'Gola de ribana canelada com largura de 3 cm' },
-    'ZIM-009': { measurements: 'P 71×52 M24 | M 73×55 M25 | G 75×58 M26 | GG 77×61 M27', composition: 'Algodão e poliéster 30.1', weight: '250 g/m²', sizes: ['P','M','G','GG'], colors: ['Branco','Off White','Marinho','Preto','Marrom','Verde'], shrinkage: '0%', collar: 'Gola de ribana canelada com largura de 3 cm' },
-    'ZIM-010': { measurements: 'P 65×53 | M 67×55 | G 69×57 | GG 71×59', composition: '100% algodão 30.1', weight: '160 g/m²', sizes: ['P','M','G','GG'], colors: ['Mescla','Areia','Marinho','Branco','Preto'] },
+    'ZIM-009': { measurements: 'P 71×52 M24 | M 73×55 M25 | G 75×58 M26 | GG 77×61 M27', composition: 'Algodão e poliéster 30.1', weight: '250 g/m²', sizes: ['P','M','G','GG'], colors: ['Branco','Off White','Azul Marinho','Preto','Marrom','Verde'], shrinkage: '0%', collar: 'Gola de ribana canelada com largura de 3 cm' },
+    'ZIM-010': { measurements: 'P 65×53 | M 67×55 | G 69×57 | GG 71×59', composition: '100% algodão 30.1', weight: '160 g/m²', sizes: ['P','M','G','GG'], colors: ['Mescla','Areia','Azul Marinho','Branco','Preto'] },
     'ZIM-COMFORT-160': { measurements: 'P 65×50 M16 | M 68×52 M18 | G 70×56 M18 | GG 72×58 M19', composition: '100% algodão 30.1', weight: '160 g/m²', collar: 'Gola de ribana com largura de 1,5 cm', shoulderReinforcement: true },
     'ZIM-DRYFIT-140': { measurements: 'P 67×48 M20 | M 68×52 M20 | G 71×55 M20 | GG 73×57 M22', composition: '100% poliéster; tecido grão de arroz', weight: '140 g/m²' },
   };
