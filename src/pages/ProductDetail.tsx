@@ -224,6 +224,7 @@ export default function ProductDetail() {
   const [shippingResult, setShippingResult] = useState<string | null>(null);
   const [loadingShipping, setLoadingShipping] = useState(false);
   const [printConfigs, setPrintConfigs] = useState<PrintConfiguration[]>([]);
+  const [plainPrime, setPlainPrime] = useState(false);
   const [activePrintIdx, setActivePrintIdx] = useState<number>(0);
   const [showPrimeConfirmation, setShowPrimeConfirmation] = useState(false);
   const [activeViewMode, setActiveViewMode] = useState<"front" | "back" | "right">("front");
@@ -895,7 +896,7 @@ export default function ProductDetail() {
       return;
     }
 
-    if (isPrime) {
+    if (isPrime && !plainPrime) {
       const hasSelectedStamps =
         printConfigs.length > 0 &&
         printConfigs.every(
@@ -967,7 +968,7 @@ export default function ProductDetail() {
       size: selectedSize,
       color: selectedColor,
       quantity: qtyToAdd,
-      printConfigs: isPrime ? printConfigs : undefined,
+      printConfigs: isPrime ? (plainPrime ? [] : printConfigs) : undefined,
       weight: (product as any).weight,
       width: (product as any).width,
       height: (product as any).height,
@@ -1436,12 +1437,13 @@ export default function ProductDetail() {
                   <span className="text-[8px] text-gray-400 font-black uppercase font-mono tracking-widest pl-1">Valor do Modelo Prime:</span>
                   <StorefrontPrice price={effectivePrice} originalPrice={hasDiscount ? originalPrice : undefined} />
                 </div>
+                <label className="mb-4 flex items-center gap-2 text-xs font-bold text-zinc-700"><input type="checkbox" checked={plainPrime} onChange={event => setPlainPrime(event.target.checked)} />Quero a camiseta lisa, sem estampa</label>
 
                 <button
                   type="button"
                   onClick={() => {
                     const customCount = printConfigs.filter(c => c && c.stamp).length;
-                    if (customCount === 0) {
+                    if (customCount === 0 && !plainPrime) {
                       toast.error("Adicione pelo menos 01 estampa na malha antes de finalizar!");
                       return;
                     }
