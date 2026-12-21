@@ -22,7 +22,7 @@ export function ManualStampPicker({ stamps, selectedIds, onChange, selectedSizes
   }), [stamps, search]);
   const selected = selectedIds.map((id) => stamps.find((stamp) => stamp.id === id)).filter(Boolean);
   return <div className="space-y-2">
-    <div className="flex items-center justify-between gap-2"><span className="text-[10px] font-black uppercase text-gray-500">Estampas do produto ({selected.length}/{max})</span><span className="text-[9px] font-bold text-gray-400">Escolha até 3</span></div>
+    <div className="flex items-center justify-between gap-2"><span className="text-[10px] font-black uppercase text-gray-500">Estampas (opcional · {selected.length}/{max})</span><span className="text-[9px] font-bold text-gray-400">Sem estampa = peça lisa</span></div>
     {selected.length > 0 && <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">{selected.map((stamp: any, index) => {
       const sizes = Array.isArray(stamp.availableSizes) ? stamp.availableSizes : [];
       return <div key={stamp.id} className="min-w-0 rounded border border-amber-300 bg-amber-50 p-2">
