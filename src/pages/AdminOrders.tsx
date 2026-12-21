@@ -506,7 +506,7 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
   const [manualOrderPaid, setManualOrderPaid] = useState(false);
   const [manualOrderPaidAmount, setManualOrderPaidAmount] = useState<number | ''>('');
   const [manualInstallmentCount, setManualInstallmentCount] = useState(1);
-  const [manualFirstDueDate, setManualFirstDueDate] = useState(new Date().toISOString().split('T')[0]);
+  const [manualFirstDueDate, setManualFirstDueDate] = useState('');
   const [manualOrderObs, setManualOrderObs] = useState('');
   const [manualOrderDeliveryDate, setManualOrderDeliveryDate] = useState('');
   const [manualOrderDiscount, setManualOrderDiscount] = useState<number | ''>('');
@@ -1930,7 +1930,7 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
       const installmentCount = Math.max(1, Math.min(60, Number(manualInstallmentCount) || 1));
       const baseInstallment = Math.floor((totalSum / installmentCount) * 100) / 100;
       let paidToAllocate = 0;
-      const installments = manualFirstDueDate ? Array.from({ length: installmentCount }, (_, index) => {
+      const installments = initBalanceDue > 0 && manualFirstDueDate ? Array.from({ length: installmentCount }, (_, index) => {
         const due = new Date(`${manualFirstDueDate}T12:00:00`);
         due.setMonth(due.getMonth() + index);
         const amount = index === installmentCount - 1
@@ -1951,12 +1951,9 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
       const customLines = tempItems.filter((item) => item.mode === 'custom');
       const customOrderDetails = buildManualCustomProduction(customLines);
       const orderStockControl = isHistorical ? (garmentHistory === 'moved' ? 'no_move' : 'move') : (stockPending ? 'no_move' : stockControl);
-      if (initAmountPaid > 0 && initialPaymentDate && (!validFinancialDay(initialPaymentDate) || initialPaymentDate > today)) {
+      const paymentDate = initialPaymentDate || (isHistorical ? saleDate : undefined);
+      if (initAmountPaid > 0 && paymentDate && (!validFinancialDay(paymentDate) || paymentDate > today)) {
         toast.error('Informe uma data de recebimento válida até hoje.');
-        return;
-      }
-      if (isHistorical && initAmountPaid > 0 && !initialPaymentDate) {
-        toast.error('Informe a data efetiva do recebimento.');
         return;
       }
 
@@ -2077,7 +2074,7 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
             method: paymentMethodForm || 'MANUAL',
             reference: `Venda Manual - ${orderOrigin}`,
             reason: `Pagamento inicial registrado na criação manual do pedido #${orderId}`,
-            paymentDate: initialPaymentDate || undefined,
+            paymentDate,
             idempotencyKey: `man_init_pay_${orderId}`
           })
         });
@@ -2158,7 +2155,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
       setManualOrderPaid(false);
       setManualOrderPaidAmount('');
       setManualInstallmentCount(1);
-      setManualFirstDueDate(new Date().toISOString().split('T')[0]);
+      setManualFirstDueDate('');
       setStockControl('move');
       setIsManualModalOpen(false);
 
@@ -4700,11 +4697,11 @@ Total: R$ ${totalSum.toFixed(2)}`;
                     <h4 className="text-[10px] font-black uppercase tracking-widest text-emerald-800">Controle financeiro independente</h4>
                     <p className="mt-1 text-[9px] text-emerald-900/70">O pedido pode ser entregue com saldo pendente. O caixa usa as datas dos recebimentos.</p>
                   </div>
-                  {(manualOrderPaid || Number(manualOrderPaidAmount) > 0) && <label className="grid max-w-xs gap-1 text-xs font-bold">
-                    Data do recebimento {historicalSale ? '' : '(hoje se deixada em branco)'}
-                    <input type="date" required={historicalSale} max={financialDateKey(new Date()) || undefined} value={initialPaymentDate} onChange={event => setInitialPaymentDate(event.target.value)} className="min-h-11 border px-2" />
-                    <span className="text-xs font-normal">Para pagamentos em dias diferentes, registre uma baixa por data no financeiro do pedido.</span>
-                  </label>}
+                  {(manualOrderPaid || Number(manualOrderPaidAmount) > 0) && <div className="space-y-2 text-xs">
+                    <p>Recebimento: {historicalSale ? 'na data da venda' : 'hoje'}{initialPaymentDate ? ` (${initialPaymentDate.split('-').reverse().join('/')})` : ''}. Pagamentos em dias diferentes podem ser baixados no financeiro do pedido.</p>
+                    <label className="flex items-center gap-2 font-bold"><input type="checkbox" checked={!!initialPaymentDate} onChange={event => setInitialPaymentDate(event.target.checked ? (historicalSale ? saleDate : financialDateKey(new Date()) || '') : '')} />Recebi em outra data</label>
+                    {initialPaymentDate && <input aria-label="Data efetiva do recebimento" type="date" max={financialDateKey(new Date()) || undefined} value={initialPaymentDate} onChange={event => setInitialPaymentDate(event.target.value)} className="min-h-11 border px-2" />}
+                  </div>}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     <label className="flex items-center gap-2 border border-emerald-200 bg-white px-3 py-2.5 text-[10px] font-black uppercase cursor-pointer">
                       <input
@@ -4742,15 +4739,16 @@ Total: R$ ${totalSum.toFixed(2)}`;
                         className="border border-black/10 bg-white px-3 py-2.5 text-xs font-bold font-mono"
                       />
                     </div>
-                    <div className="flex flex-col gap-1">
-                      <label className="text-[8px] font-black uppercase text-gray-500">1º vencimento (opcional)</label>
-                      <input
+                    {!manualOrderPaid && <div className="flex flex-col gap-1">
+                      <label className="flex items-center gap-2 text-[10px] font-bold"><input type="checkbox" checked={!!manualFirstDueDate} onChange={event => setManualFirstDueDate(event.target.checked ? (historicalSale ? saleDate : financialDateKey(new Date()) || '') : '')} />Definir vencimento</label>
+                      {manualFirstDueDate && <input
                         type="date"
+                        aria-label="Primeiro vencimento"
                         value={manualFirstDueDate}
                         onChange={(event) => setManualFirstDueDate(event.target.value)}
                         className="border border-black/10 bg-white px-3 py-2.5 text-xs font-bold"
-                      />
-                    </div>
+                      />}
+                    </div>}
                   </div>
                 </div>}
 
@@ -4769,13 +4767,14 @@ Total: R$ ${totalSum.toFixed(2)}`;
                   </div>
 
                   <div className="flex flex-col gap-1 md:col-span-4">
-                    <label className="text-[9px] font-black uppercase text-gray-400 tracking-wider">Data de Entrega do Pedido</label>
-                    <input 
+                    <label className="flex items-center gap-2 text-[9px] font-black uppercase text-gray-500 tracking-wider"><input type="checkbox" checked={!!manualOrderDeliveryDate} onChange={event => setManualOrderDeliveryDate(event.target.checked ? (historicalSale ? saleDate : financialDateKey(new Date()) || '') : '')} />Informar data de entrega</label>
+                    {manualOrderDeliveryDate && <input
                       type="date"
+                      aria-label="Data de entrega do pedido"
                       value={manualOrderDeliveryDate}
                       onChange={e => setManualOrderDeliveryDate(e.target.value)}
                       className="py-2 px-3 border border-black/10 text-xs focus:outline-none focus:border-black rounded-none w-full bg-white font-medium"
-                    />
+                    />}
                   </div>
                 </div>
 
