@@ -7,7 +7,8 @@ import { financialDateKey, orderSaleDateKey, validFinancialDay } from '../../sha
 import { isAdminIdentity } from '../../shared/adminIdentity';
 import { compatibleGarmentSource } from '../../shared/sharedGarmentStock';
 import { assertManualOrderStock, manualVariantBalance } from '../../shared/manualOrderStock';
-import { garmentFamily, garmentTitle } from '../../shared/garmentModels';
+import { garmentFamily, garmentTitle, isBasicComfortGarment, isDryFitGarment } from '../../shared/garmentModels';
+import { inventoryColorLabel } from '../../shared/inventoryAuditView';
 import { collection, deleteDoc, doc, getDoc, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { AnimatePresence, motion } from 'framer-motion';
 import { BadgePercent, BarChart3, BellRing, Boxes, CheckCircle, ChevronDown, ChevronUp, ClipboardCheck, ClipboardList, Eye, EyeOff, Factory, FileSpreadsheet, Gift, Images, Layers, LayoutDashboard, Loader2, Mail, MessageCircle, Package, Plus, Radio, RefreshCw, Search, Shirt, Sparkles, Trash2, Truck, Users, WalletCards, Warehouse, XCircle } from 'lucide-react';
@@ -722,6 +723,24 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
       return choices.map(choice => ({ ...choice, stampNames: (choice.stampIds || []).map(id => catalogStamps.find(stamp => stamp.id === id)?.name).filter(Boolean) }));
     });
   const assembledManualProducts = currentProducts.filter(product => isPlainManualProduct(product) && !(product.modelSeparationRequired && !product.garmentModelId) && !['archived', 'inactive'].includes(product.status));
+  const manualGroupKey = (product: any) => manualProductMode === 'ready'
+    ? String(product.id || product.slug)
+    : [garmentFamily(product) || product.productType || product.category || product.name,
+      isDryFitGarment(product) ? 'dry-fit' : isBasicComfortGarment(product) ? 'basica' : 'suedine',
+      String(product.name || '').replace(/\s*[—–-]\s*gola.*$/i, '').replace(/\b(gola (alta|tradicional)|zimm|tiggas)\b/gi, '').trim().toLowerCase()].join(':');
+  const manualChoices = manualProductMode === 'ready' ? readyManualProducts : assembledManualProducts;
+  const manualVariants = selectedProduct ? manualChoices.filter(product => manualGroupKey(product) === manualGroupKey(selectedProduct)) : [];
+  const selectManualProduct = (found: any) => {
+    setSelectedProduct(found);
+    setItemPrice(getEffectivePrice(found) || '');
+    const firstCol = found.colors?.[0];
+    const firstColor = firstCol && typeof firstCol === 'object' ? firstCol.name || '' : firstCol || '';
+    const availableChoice = (found.colors?.length ? found.colors : ['PADRÃO']).flatMap((color: any) => (found.sizes || []).map((size: string) => ({ color: typeof color === 'string' ? color : color.name, size }))).find((choice: any) => getManualVariantStock(found, choice.color, choice.size) > 0);
+    const initialColor = availableChoice?.color || firstColor;
+    setSelectedColor(initialColor);
+    updateSelectedManualStamps(manualProductMode === 'ready' ? resolveProductStampRecipe(found, initialColor) : []);
+    setSelectedSize(availableChoice?.size || found.sizes?.[0] || '');
+  };
 
   // --- BI / INDUSTRIAL INTELLIGENCE REPORTS REAL-TIME useMemo ---
   const reportData = useMemo(() => {
@@ -1950,7 +1969,7 @@ function AdminOrdersInner({ defaultTab }: { defaultTab: ManagementTab }) {
 
       const customLines = tempItems.filter((item) => item.mode === 'custom');
       const customOrderDetails = buildManualCustomProduction(customLines);
-      const orderStockControl = isHistorical ? (garmentHistory === 'moved' ? 'no_move' : 'move') : (stockPending ? 'no_move' : stockControl);
+      const orderStockControl = stockPending ? 'no_move' : isHistorical ? (garmentHistory === 'moved' ? 'no_move' : 'move') : stockControl;
       const paymentDate = initialPaymentDate || (isHistorical ? saleDate : undefined);
       if (initAmountPaid > 0 && paymentDate && (!validFinancialDay(paymentDate) || paymentDate > today)) {
         toast.error('Informe uma data de recebimento válida até hoje.');
@@ -4391,20 +4410,15 @@ Total: R$ ${totalSum.toFixed(2)}`;
                         />{hasCustomManualItems && <p className="text-[10px] font-bold text-gray-600">Produtos já adicionados ao carrinho: {tempItems.filter((item) => item.mode === 'custom').length} linha(s). Preencha e adicione outra peça se precisar.</p>}</>
                       ) : (
                         <>
-                      <ManualProductPicker key={manualProductMode} label={manualProductMode === 'ready' ? 'Produto pronto do catálogo' : 'Peça base do estoque'} products={manualProductMode === 'ready' ? readyManualProducts : assembledManualProducts} selected={selectedProduct} formatPrice={formatManualMoney} onSelect={found => {
-                        setSelectedProduct(found);
-                        setItemPrice(getEffectivePrice(found) || '');
-                        const firstCol = found.colors?.[0];
-                        const firstColor = firstCol && typeof firstCol === 'object' ? firstCol.name || '' : firstCol || '';
-                        const availableChoice = (found.colors?.length ? found.colors : ['PADRÃO']).flatMap((color: any) => (found.sizes || []).map((size: string) => ({ color: typeof color === 'string' ? color : color.name, size }))).find((choice: any) => getManualVariantStock(found, choice.color, choice.size) > 0);
-                        const initialColor = availableChoice?.color || firstColor;
-                        setSelectedColor(initialColor);
-                        updateSelectedManualStamps(manualProductMode === 'ready' ? resolveProductStampRecipe(found, initialColor) : []);
-                        setSelectedSize(availableChoice?.size || found.sizes?.[0] || '');
-                      }} />
+                      <ManualProductPicker key={manualProductMode} label={manualProductMode === 'ready' ? 'Produto pronto do catálogo' : 'Peça base do estoque'} products={manualChoices} selected={selectedProduct} formatPrice={formatManualMoney} groupBy={manualGroupKey} onSelect={selectManualProduct} />
 
                       {selectedProduct && (
                         <div className="space-y-3">
+                          {manualVariants.length > 1 && <label className="flex flex-col gap-1 text-[10px] font-bold uppercase text-gray-500">Modelo da peça
+                            <select aria-label="Escolher gola e fornecedor" value={`${selectedProduct.id}:${selectedProduct.garmentModelId || ''}`} onChange={event => { const variant = manualVariants.find(product => `${product.id}:${product.garmentModelId || ''}` === event.target.value); if (variant) selectManualProduct(variant); }} className="min-h-11 border border-black/10 bg-white px-3 text-xs text-black">
+                              {manualVariants.map(product => <option key={`${product.id}:${product.garmentModelId || ''}`} value={`${product.id}:${product.garmentModelId || ''}`}>{product.garmentModelName || product.neckline || 'Gola tradicional'} · {product.supplierName || 'Fornecedor não informado'}</option>)}
+                            </select>
+                          </label>}
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             {selectedProduct.colors && selectedProduct.colors.length > 0 && (
                               <div className="flex flex-col gap-1">
@@ -4421,7 +4435,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
                                   {selectedProduct.colors.map((c: any) => {
                                     const cName = c && typeof c === 'object' ? (c.name || '') : c;
                                     return (
-                                      <option key={cName} value={cName}>{cName} · {getManualVariantStock(selectedProduct, cName, selectedSize)} disponíveis em {selectedSize}</option>
+                                      <option key={cName} value={cName}>{inventoryColorLabel(cName)} · {getManualVariantStock(selectedProduct, cName, selectedSize)} disponíveis em {selectedSize}</option>
                                     );
                                   })}
                                 </select>
