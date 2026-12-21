@@ -260,7 +260,8 @@ export async function createManualOrderController(req: Request, res: Response) {
     const historicalSale = order.historicalSale === true;
     const skipStampStock = historicalSale && order.stampsAlreadyMoved === true;
     const suppressAutomaticNotifications = historicalSale && order.notifyHistoricalCustomer !== true;
-    const moveGarments = historicalSale ? !order.garmentsAlreadyMoved : order.stockControl === 'move';
+    // A sale awaiting replenishment has no physical pieces to reserve, including historical sales.
+    const moveGarments = order.stockFulfillment === 'pending_replenishment' ? false : historicalSale ? !order.garmentsAlreadyMoved : order.stockControl === 'move';
     const stockControl = moveGarments ? 'move' : 'no_move';
     const isGift = order?.isGift === true || order?.orderKind === 'gift';
     const hasGiftLines = order.items.some((item: any) => item.isGift === true);
