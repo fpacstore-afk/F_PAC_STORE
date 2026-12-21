@@ -4451,7 +4451,7 @@ Total: R$ ${totalSum.toFixed(2)}`;
                             const stamp = catalogStamps.find(item => item.id === id);
                             const recipeEntry = resolveProductStampRecipeEntries(selectedProduct, selectedColor)[index];
                             const recipeSize = recipeEntry?.stampId === id ? recipeEntry.printSize : undefined;
-                            return stamp ? <div key={`${id}-${index}`} className="flex min-w-0 items-center gap-2"><StampThumb stamp={stamp} /><span className="break-words">{stamp.name}<small className="block">{stamp.code || stamp.sku}</small><small className="block">Medida: {recipeSize || (stamp.availableSizes?.length === 1 ? stamp.availableSizes[0] : 'não configurada')}</small></span></div> : <p key={`${id}-${index}`} className="text-red-700">Estampa não encontrada. Revise o cadastro do produto.</p>;
+                            return stamp ? <div key={`${id}-${index}`} className="flex min-w-0 items-center gap-2"><StampThumb stamp={stamp} /><span className="break-words">{stamp.name}<small className="block">{stamp.code || stamp.sku}</small><small className="block">Medida: {recipeSize || (stamp.availableSizes?.length === 1 ? stamp.availableSizes[0] : 'não configurada')}</small></span></div> : <p key={`${id}-${index}`} className="text-amber-800">Estampa {id} não cadastrada. O pedido manual pode ser lançado; confira a arte antes de produzir.</p>;
                           })}</div></div>}
 
                           <div className={`grid grid-cols-1 ${manualOrderKind === 'gift' ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-3 items-end`}>
@@ -4500,20 +4500,13 @@ Total: R$ ${totalSum.toFixed(2)}`;
 
                                 const selectedStamps = selectedStampIds.map((id) => {
                                   const stamp = catalogStamps.find((item) => item.id === id);
-                                  if (!stamp) return null;
                                   const recipeSize = manualProductMode === 'ready'
                                     ? resolveProductStampRecipeEntries(selectedProduct, selectedColor).find(entry => entry.stampId === id)?.printSize
-                                    : selectedStampSizes[id] || (stamp.availableSizes?.length === 1 ? stamp.availableSizes[0] : '');
-                                  return { ...stamp, printSize: recipeSize || '' };
+                                    : selectedStampSizes[id] || (stamp?.availableSizes?.length === 1 ? stamp.availableSizes[0] : '');
+                                  return stamp ? { ...stamp, printSize: recipeSize || '' } : {
+                                    id, name: `Estampa não cadastrada (${id})`, status: 'unavailable', printSize: recipeSize || ''
+                                  };
                                 }).filter(Boolean);
-                                if (manualProductMode === 'assembled' && selectedStamps.length === 0) {
-                                  toast.error("Escolha pelo menos uma estampa para o produto montado.");
-                                  return;
-                                }
-                                if (selectedStamps.length !== selectedStampIds.filter(Boolean).length) {
-                                  toast.error('Uma estampa vinculada não foi encontrada. Revise o cadastro do produto antes de continuar.');
-                                  return;
-                                }
                                 const missingStampSize = selectedStamps.find((stamp: any) => (stamp.availableSizes?.length || 0) > 1 && !stamp.printSize);
                                 if (missingStampSize) {
                                   toast.error(manualProductMode === 'ready'
