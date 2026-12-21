@@ -78,6 +78,19 @@ async function main() {
   );
   assert.equal(createResponse.statusCode, 201);
 
+  const pendingHistorical = responseCapture();
+  await createManualOrderController({ body: { order: {
+    ...order, id: 'MANUAL-PENDING-HISTORICAL', historicalSale: true,
+    saleDate: '2026-12-20', garmentsAlreadyMoved: false, stampsAlreadyMoved: false,
+    stockControl: 'no_move', stockFulfillment: 'pending_replenishment',
+    stockPendingItems: [{ productId: 'shirt', color: 'Azul Marinho', size: 'G', quantity: 1 }],
+    items: [{ id: 'shirt', productId: 'shirt', color: 'Azul Marinho', size: 'G', quantity: 1, price: 100 }]
+  } }, user: { uid: 'isolated-test' } } as any, pendingHistorical);
+  assert.equal(pendingHistorical.statusCode, 201, 'A historical sale awaiting replenishment must save without reserving nonexistent stock');
+  const pendingSaved = (await db.collection('orders').doc('MANUAL-PENDING-HISTORICAL').get()).data();
+  assert.equal(pendingSaved?.stockControl, 'no_move');
+  assert.equal(pendingSaved?.stockFulfillment, 'pending_replenishment');
+
   async function pay(amount: number, idempotencyKey: string) {
     const response = responseCapture();
     await registerManualPaymentController({
